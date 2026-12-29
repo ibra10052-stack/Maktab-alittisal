@@ -1,10 +1,10 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ar, dayName, isMonth, longG, longH, addDays, riyadhDay } from './dates.js';
+import { ar, dayName, longG, longH, addDays, riyadhDay } from './dates.js';
 import { api, at, ASSOCS, assocOf, click, connect, invalidate, login, logout, message, navigate, place, pushOff, pushOn, pushState, setMe, setNow, today, useData, useOnline, useRoute } from './lib.js';
 import { ErrorLine, Failed, Icon, Loading, Modal, useSave } from './ui.jsx';
 import { Plan, Project, ProjectForm, Projects } from './plan.jsx';
-import { Month, Year } from './tasks.jsx';
+import { Month } from './tasks.jsx';
 import { Design, Designs } from './designs.jsx';
 
 function Login() {
@@ -88,7 +88,7 @@ function Account({ me, toast }) {
   );
 }
 
-const toYear = () => { if (place().path !== '/') navigate('/'); setTimeout(() => document.getElementById('mycal')?.scrollIntoView(), 30); };
+const toCal = () => { if (place().path !== '/') navigate('/'); setTimeout(() => document.getElementById('mycal')?.scrollIntoView(), 30); };
 function Top({ me, assoc, home, toast }) {
   const online = useOnline();
   return (
@@ -96,15 +96,15 @@ function Top({ me, assoc, home, toast }) {
       {!home && <div class="brand"><strong>مكتب الاتصال</strong>{assoc && <span>{assoc.name}</span>}</div>}
       {!online && <span class="offline" role="status">لا يوجد اتصال</span>}
       <nav>{!home && <a class="navbtn" href={at('/')} onClick={click('/')}><Icon n="home" s={22} /><span>الرئيسية</span></a>}
-        {me.role === 'director' && <button type="button" class="navbtn frame" onClick={toYear}><Icon n="cal" s={22} /><span>تقويمي</span></button>}
+        {me.role === 'director' && <button type="button" class="navbtn frame" onClick={toCal}><Icon n="cal" s={22} /><span>تقويمي</span></button>}
         <Bell /><Account me={me} toast={toast} /></nav>
     </header>
   );
 }
 const Home = ({ me, toast }) => (
-  <><h1 class="big">مكتب الاتصال</h1><AskPush me={me} toast={toast} />
+  <><div class="homehead"><h1 class="big">مكتب الاتصال</h1><AskPush me={me} toast={toast} /></div>
     <div class="cards">{ASSOCS.map((a) => { const h = me.role === 'designer' ? `/a/${a.id}/designs` : `/a/${a.id}`; return <a key={a.id} class={`card a-${a.id}`} href={at(h)} aria-label={a.name} onClick={click(h)}><img src={at(`/img/${a.id}.png`)} alt="" /></a>; })}</div>
-    {me.role === 'director' && <Year />}</>
+    {me.role === 'director' && <div class="mine"><Month toast={toast} /></div>}</>
 );
 
 const lastPlan = {};
@@ -131,7 +131,7 @@ function Go({ type, id }) {
     if (!url) { setErr({ status: 404 }); return; }
     api('GET', `${url}/${id}`).then((x) => {
       api('POST', 'read', { item: id }).then(() => invalidate(['bell'])).catch(() => {});
-      navigate(type === 'work' ? `/a/${x.assoc}?m=${x.date.slice(0, 7)}&w=${id}` : type === 'task' ? `/calendar/${x.date.slice(0, 7)}?d=${x.date}&t=${id}` : `/a/${x.assoc}/designs/${id}`, { replace: true, stay: false });
+      navigate(type === 'work' ? `/a/${x.assoc}?m=${x.date.slice(0, 7)}&w=${id}` : type === 'task' ? `/?m=${x.date.slice(0, 7)}&d=${x.date}&t=${id}` : `/a/${x.assoc}/designs/${id}`, { replace: true, stay: false });
     }, setErr);
   }, [type, id]);
   return err ? <section class="panel"><Failed text={err.status === 0 ? 'تعذّر الاتصال' : 'لم يعد هذا العنصر موجودًا'} /></section> : <Loading />;
@@ -146,7 +146,6 @@ function App({ me }) {
   if (!p.length) page = <Home me={me} toast={toast} />;
   else if (a && me.role === 'designer' && p[2] !== 'designs') page = <Bounce key={path} to={`/a/${a.id}/designs`} />;
   else if (a && (!p[2] || p[2] === 'projects' || p[2] === 'designs')) page = <Assoc key={a.id} a={a} rest={p.slice(2)} me={me} toast={toast} />;
-  else if (p[0] === 'calendar' && me.role === 'director' && isMonth(p[1])) page = <Month key="cal" ym={p[1]} toast={toast} />;
   else if (p[0] === 'go') page = <Go key={path} type={p[1]} id={p[2]} />;
   else { page = <Bounce key={path} to="/" />; back = true; }
   return <><Top me={me} assoc={a} home={!p.length && !back} toast={toast} /><main>{page}</main><div class="toast" role="status" hidden={!msg}>{msg}</div></>;

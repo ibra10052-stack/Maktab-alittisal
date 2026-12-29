@@ -1,36 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ar, dayName, hijri, hijriRange, isDate, GM, MAX_YEAR, MIN_YEAR } from './dates.js';
-import { api, assocOf, invalidate, message, navigate, setQuery, today, useData, useNarrow, useRoute, uuid } from './lib.js';
-import { AssocPick, Clash, Confirm, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, MiniMonth, Modal, MonthGrid, MonthNav, StatusBtn, useSave } from './ui.jsx';
-
-export function Year() {
-  const { q } = useRoute(), y = /^\d{4}$/.test(q.get('y')) && +q.get('y') >= MIN_YEAR && +q.get('y') <= MAX_YEAR ? q.get('y') : today().slice(0, 4), at = q.get('at');
-  const { data, error, reload } = useData(`tasks?year=${y}`, ['tasks']);
-  const marks = {};
-  for (const t of data || []) { const l = (marks[t.date] ||= []); if (!l.includes(t.assoc)) l.push(t.assoc); }
-  const show = (ym) => setTimeout(() => document.getElementById('m-' + ym)?.scrollIntoView({ block: 'center' }), 0);
-  useEffect(() => { if (at) { show(at); setQuery({ at: null }); } }, [at]);
-  const go = (n) => { const v = +y + n; if (v >= MIN_YEAR && v <= MAX_YEAR) setQuery({ y: v }); };
-  const h1 = hijri(`${y}-01-01`).y, h2 = hijri(`${y}-12-31`).y;
-  const open = (iso) => navigate(`/calendar/${iso.slice(0, 7)}?d=${iso}&o=1`);
-  return (
-    <section class="year" id="mycal" aria-label="تقويمي">
-      <div class="tools"><h2>تقويمي</h2>
-        <div class="monthnav">
-          <button type="button" class="icon-btn glass" aria-label="السنة السابقة" onClick={() => go(-1)}><Icon n="prev" /></button>
-          <div class="mtitle" aria-live="polite"><strong>{ar(y)} م</strong><span>{h1 === h2 ? ar(h1) : `${ar(h1)} – ${ar(h2)}`} هـ</span></div>
-          <button type="button" class="icon-btn glass" aria-label="السنة التالية" onClick={() => go(1)}><Icon n="next" /></button>
-          <button type="button" class="btn small" onClick={() => { setQuery({ y: null }); show(today().slice(0, 7)); }}>اليوم</button>
-        </div></div>
-      {error && <Failed retry={reload} />}
-      <div class="months">{GM.map((name, i) => { const ym = `${y}-${String(i + 1).padStart(2, '0')}`; return (
-        <div class="mcard" key={ym} id={'m-' + ym}>
-          <button type="button" class="mhead" onClick={() => navigate(`/calendar/${ym}`)}><strong>{name}</strong><span>{hijriRange(ym)}</span></button>
-          <MiniMonth ym={ym} marks={marks} onDay={open} tab={-1} />
-        </div>); })}</div>
-    </section>
-  );
-}
+import { dayName, isDate, isMonth } from './dates.js';
+import { api, assocOf, invalidate, message, setQuery, today, useData, useNarrow, useRoute, uuid } from './lib.js';
+import { AssocPick, Clash, Confirm, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, inRange, MonthGrid, MonthNav, StatusBtn, useSave } from './ui.jsx';
 
 function TaskForm({ task, init, onClose, toast }) {
   const [cur, setCur] = useState(task), [f, setF] = useState({ title: task?.title || '', assoc: task?.assoc || null, details: task?.details || '', date: task?.date || init }), [del, setDel] = useState(false), [id] = useState(uuid);
@@ -62,13 +33,13 @@ function TaskForm({ task, init, onClose, toast }) {
   );
 }
 
-export function Month({ ym, toast }) {
-  const { q } = useRoute(), narrow = useNarrow(), d = isDate(q.get('d')) && q.get('d').startsWith(ym) ? q.get('d') : null, o = q.get('o'), tid = q.get('t');
+/** تقويم المدير في الرئيسية: شهر واحد، والتنقل بين الشهور في مكانه. */
+export function Month({ toast }) {
+  const { q } = useRoute(), narrow = useNarrow(), ym = isMonth(q.get('m')) && inRange(q.get('m')) ? q.get('m') : today().slice(0, 7), d = isDate(q.get('d')) && q.get('d').startsWith(ym) ? q.get('d') : null, tid = q.get('t');
   const { data, error, loading, reload } = useData(`tasks?month=${ym}`, ['tasks']);
   const [form, setForm] = useState(null), [day, setDay] = useState(null);
   const list = data || [], on = (iso) => list.filter((t) => t.date === iso);
   const pick = (iso) => { setQuery({ d: iso }); if (on(iso).length) setDay(iso); else setForm({ init: iso }); };
-  useEffect(() => { if (o && d && data) { setQuery({ o: null }); if (on(d).length) setDay(d); else setForm({ init: d }); } }, [o, d, Boolean(data)]);
   useEffect(() => { if (tid) api('GET', `tasks/${tid}`).then((task) => setForm({ task }), (e) => toast(message(e))).finally(() => setQuery({ t: null })); }, [tid]);
   const toggle = async (t) => { try { await api('PATCH', `tasks/${t.id}`, { done: !t.done, version: t.version }); } catch (e) { toast(e.status === 409 ? 'تغيّرت المهمة، راجعها' : message(e)); } invalidate(['tasks']); };
   const row = (t) => (
@@ -78,10 +49,9 @@ export function Month({ ym, toast }) {
     </article>
   );
   return (
-    <section class="panel">
-      <div class="tools"><h1>تقويمي</h1>
-        <MonthNav ym={ym} onMonth={(m, now) => { setDay(null); navigate(`/calendar/${m}${now ? `?d=${today()}` : ''}`, { replace: true }); }} />
-        <button type="button" class="btn ghost" onClick={() => navigate(`/?y=${ym.slice(0, 4)}&at=${ym}`)}>السنة {ar(ym.slice(0, 4))}</button></div>
+    <section class="panel" id="mycal" aria-label="تقويمي">
+      <div class="tools"><h2>تقويمي</h2>
+        <MonthNav ym={ym} onMonth={(m, now) => { setDay(null); setQuery({ m: now ? null : m, d: now ? today() : null }); }} /></div>
       {loading && <Loading />}{error && <Failed retry={reload} />}
       <MonthGrid ym={ym} items={list} narrow={narrow} selected={d} dot={(t) => `a-${t.assoc}`} renderItem={row} onDay={pick} onMore={(iso) => { setQuery({ d: iso }); setDay(iso); }} />
       {day && <Modal title={dayName(day)} sub={<DayLabel iso={day} name={false} />} onClose={() => setDay(null)}>

@@ -17,7 +17,8 @@ export function Modal({ title, sub, onClose, children, wide }) {
     d.showModal();
     document.documentElement.classList.add('locked');
     const vv = window.visualViewport;
-    const fit = () => d.style.setProperty('--kb', `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`);
+    // ما تغطيه لوحة المفاتيح من أسفل، وما تزيحه الشاشة من أعلى
+    const fit = () => { d.style.setProperty('--kb', `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`); d.style.setProperty('--vt', `${Math.max(0, vv.offsetTop)}px`); };
     vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
     return () => {
       vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit);
@@ -58,15 +59,14 @@ export const Dual = ({ iso, tag }) => {
 };
 export const dayText = (iso) => `${dayName(iso)} ${longG(iso)}، ${longH(iso)}`;
 
-export function MiniMonth({ ym, marks, selected, onDay, tab = 0 }) {
+export function MiniMonth({ ym, selected, onDay }) {
   const now = today();
   return (
     <div class="mini">
       {WD.map((w) => <span class="wd" key={w}>{w}</span>)}
       {monthCells(ym).map((iso, i) => (iso ? (
-        <button type="button" key={iso} tabIndex={tab} class={`md${iso === now ? ' now' : ''}${iso === selected ? ' sel' : ''}`} aria-label={dayText(iso)} aria-current={iso === now ? 'date' : undefined} onClick={() => onDay(iso)}>
+        <button type="button" key={iso} class={`md${iso === now ? ' now' : ''}${iso === selected ? ' sel' : ''}`} aria-label={dayText(iso)} aria-current={iso === now ? 'date' : undefined} onClick={() => onDay(iso)}>
           <Dual iso={iso} />
-          {marks && <span class="dots">{(marks[iso] || []).map((a) => <i key={a} class={`a-${a}`} />)}</span>}
         </button>
       ) : <span key={i} />))}
     </div>
