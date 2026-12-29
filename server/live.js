@@ -46,6 +46,16 @@ async function push(users, kind, type, id) {
   }));
 }
 
+/** إشعار يؤكد للجهاز نفسه أن التفعيل يعمل حتى النهاية. */
+export async function hello(sub) {
+  const conf = await settings();
+  try {
+    const st = await sendPush(sub, JSON.stringify({ title: 'مكتب الاتصال', body: 'الإشعارات مفعّلة', url: '/', tag: 'hello' }), { publicKey: conf.vapid_public, privateKey: conf.vapid_private, contact: conf.push_contact || conf.site_origin });
+    if (st >= 300) console.error('push', st);
+    return st < 300;
+  } catch (e) { console.error('push', e.name, e.message); return false; }
+}
+
 const HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
 if (TEST) HOSTS.push(/^localhost$/);
 export const pushHostOk = (u) => { try { const x = new URL(u); return x.protocol === 'https:' && HOSTS.some((h) => h.test(x.hostname)); } catch { return false; } };

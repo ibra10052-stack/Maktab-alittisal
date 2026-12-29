@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ar, dayName, isMonth, longG, longH } from './dates.js';
+import { ar, dayName, isMonth } from './dates.js';
 import { api, at, assocOf, invalidate, message, navigate, setQuery, today, useData, useNarrow, useRoute, uuid, click } from './lib.js';
 import { Chip, Clash, Confirm, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, MonthGrid, MonthNav, StatusBtn, useSave } from './ui.jsx';
 
@@ -57,7 +57,7 @@ const WorkItem = ({ w, open, toggle }) => (
 
 export function Plan({ assoc, project, title, actions, toast }) {
   const { q } = useRoute(), narrow = useNarrow();
-  const ym = isMonth(q.get('m')) ? q.get('m') : today().slice(0, 7), table = q.get('v') === 'table', wid = q.get('w');
+  const ym = isMonth(q.get('m')) ? q.get('m') : today().slice(0, 7), wid = q.get('w');
   const { data, error, loading, reload } = useData(`works?assoc=${assoc}&month=${ym}${project ? `&project=${project.id}` : ''}`, [`works:${assoc}`, `projects:${assoc}`]);
   const [form, setForm] = useState(null), [day, setDay] = useState(null);
   useEffect(() => {
@@ -74,24 +74,13 @@ export function Plan({ assoc, project, title, actions, toast }) {
       <div class="tools">
         <h1 dir="auto">{title}</h1>
         <MonthNav ym={ym} onMonth={(m) => { setDay(null); setQuery({ m }); }} />
-        <div class="seg" role="group" aria-label="طريقة العرض"><button type="button" aria-pressed={!table} onClick={() => setQuery({ v: null })}>تقويم</button><button type="button" aria-pressed={table} onClick={() => setQuery({ v: 'table' })}>جدول</button></div>
         <button type="button" class="btn primary" onClick={() => setForm({ init: null })}><Icon n="plus" />إضافة عمل</button>
         {actions}
       </div>
       {loading && <Loading />}
       {error && <Failed retry={reload} />}
-      {table ? (!loading && !error && (list.length ? (
-        <table class="table"><thead><tr><th>التاريخ</th><th>العمل</th><th>الخطة</th><th>الحالة</th></tr></thead><tbody>
-          {list.map((w) => (
-            <tr key={w.id}><td class="c-date"><strong>{dayName(w.date)}</strong><span>{longG(w.date)}</span><span class="h">{longH(w.date)}</span></td>
-              <td class="c-title"><button type="button" class="link" dir="auto" onClick={() => open(w)}>{w.title}</button></td>
-              <td><Chip kind={w.project_id ? 'proj' : 'monthly'}><bdi>{source(w)}</bdi></Chip></td>
-              <td class="c-st"><StatusBtn done={w.done} onToggle={() => toggle(w)} />{isLate(w.date, w.done) && <Late />}</td></tr>
-          ))}</tbody></table>
-      ) : <p class="empty">لا توجد أعمال</p>)) : (
-        <MonthGrid ym={ym} items={list} narrow={narrow} selected={day} dot={(w) => (w.done ? 'd-done' : isLate(w.date, w.done) ? 'd-late' : 'd-todo')}
+      <MonthGrid ym={ym} items={list} narrow={narrow} selected={day} dot={(w) => (w.done ? 'd-done' : isLate(w.date, w.done) ? 'd-late' : 'd-todo')}
           renderItem={row} onDay={(d) => setForm({ init: d })} onMore={setDay} />
-      )}
       {day && (
         <Modal title={dayName(day)} sub={<DayLabel iso={day} name={false} />} onClose={() => setDay(null)}>
           <div class="modal-body daylist">{list.filter((w) => w.date === day).map(row)}</div>

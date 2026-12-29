@@ -180,10 +180,11 @@ export function useNarrow(px = 760) {
 
 /* ---------- إشعارات الجوال ---------- */
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-export const needsInstall = () => /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
+// iPadOS يعرّف نفسه كجهاز ماك، ويميزه تعدد نقاط اللمس
+const needsInstall = () => (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !navigator.standalone;
 const keyBytes = (k) => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 export async function pushState() {
-  if (!canPush()) return 'none';
+  if (!canPush()) return needsInstall() ? 'install' : 'none';
   if (Notification.permission === 'denied') return 'denied';
   const reg = await navigator.serviceWorker.getRegistration(at('/'));
   const sub = await reg?.pushManager.getSubscription();
@@ -199,8 +200,10 @@ export async function pushOn() {
   const reg = await navigator.serviceWorker.ready, { key } = await api('GET', 'push');
   await (await reg.pushManager.getSubscription())?.unsubscribe();
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
-  try { await api('POST', 'push', sub.toJSON()); } catch (e) { await sub.unsubscribe(); throw e; }
+  let r;
+  try { r = await api('POST', 'push', { ...sub.toJSON(), hello: true }); } catch (e) { await sub.unsubscribe(); throw e; }
   localStorage.setItem('push', String(me.id));
+  if (r.sent === false) throw new ApiError(502, 'hello');
   return 'on';
 }
 export async function pushOff() {

@@ -21,15 +21,15 @@ test('مثال بارع من حسابين بتحديث فوري', async () => {
   await addWork(y, '2026-12-15', 'منشور الجمعة'); await sleep(300); assert.equal(await cell(i, '2026-12-15').locator('.work').count(), 1);
   await cell(y, '2026-12-15').getByText('قصة أثر').click(); await dlg(y).locator('.datebtn').click(); await btn(dlg(y), 'الشهر التالي').click(); await dlg(y).locator('.md').nth(4).click(); await btn(dlg(y), 'حفظ').click();
   await cell(i, '2026-12-15').getByText('قصة أثر').waitFor({ state: 'detached' }); await btn(i, 'الشهر التالي').click(); await i.locator('.work').getByText('قصة أثر').waitFor(); assert.equal(await i.locator('.work').count(), 1);
-  await btn(y, 'الشهر التالي').click(); await btn(y, 'جدول').click(); await y.locator('.table .status').click(); await i.locator('.work .status.done').waitFor(); assert.equal(i.url().split('?')[0], proj);
-  await btn(y, 'تقويم').click(); await y.locator('.work .status.done').waitFor(); await y.reload(); await y.locator('.work .status.done').waitFor();
+  await btn(y, 'الشهر التالي').click(); await y.locator('.work .status').click(); await i.locator('.work .status.done').waitFor(); assert.equal(i.url().split('?')[0], proj);
+  assert.equal(await btn(y, 'جدول').count(), 0); await y.locator('.work .status.done').waitFor(); await y.reload(); await y.locator('.work .status.done').waitFor();
   await y.locator('.work-title').click(); await btn(dlg(y), 'حذف').click(); await btn(dlg(y), 'إلغاء').click(); assert.equal(await y.locator('.work').count(), 1); await btn(dlg(y), 'حذف').click(); await btn(dlg(y), 'حذف').click(); await i.locator('.work').waitFor({ state: 'detached' });
 });
-test('الرجوع يستعيد الشهر والعرض وموضع التمرير', async () => {
+test('الرجوع يستعيد الشهر وموضع التمرير', async () => {
   const w = []; for (let n = 0; n < 24; n++) w.push(api.i.post('works', { id: id(), assoc: 'huda', title: 'عمل ' + n, date: `2027-02-${String(n + 1).padStart(2, '0')}` })); await Promise.all(w);
-  await i.goto(s.base + '/a/huda'); await btn(i, 'الشهر التالي').click(); await btn(i, 'الشهر التالي').click(); await btn(i, 'جدول').click(); await i.locator('tbody tr').nth(20).waitFor(); await i.evaluate(() => scrollTo(0, 700)); await sleep(250); const at = await i.evaluate(() => scrollY); assert.ok(at > 500);
-  await i.evaluate(() => document.querySelector('.tabs a').click()); await i.getByRole('heading', { name: 'التصاميم' }).waitFor(); await i.goBack(); await i.locator('tbody tr').nth(20).waitFor(); await sleep(400);
-  assert.match(i.url(), /m=2027-02/); assert.match(i.url(), /v=table/); assert.ok(Math.abs((await i.evaluate(() => scrollY)) - at) < 5);
+  await i.goto(s.base + '/a/huda'); await btn(i, 'الشهر التالي').click(); await btn(i, 'الشهر التالي').click(); await i.locator('.work').nth(23).waitFor(); await i.setViewportSize({ width: 1280, height: 600 }); await i.evaluate(() => scrollTo(0, 400)); await sleep(250); const at = await i.evaluate(() => scrollY); assert.ok(at > 250);
+  await i.evaluate(() => document.querySelector('.tabs a').click()); await i.getByRole('heading', { name: 'التصاميم' }).waitFor(); await i.goBack(); await i.locator('.work').nth(23).waitFor(); await sleep(400);
+  assert.match(i.url(), /m=2027-02/); assert.ok(Math.abs((await i.evaluate(() => scrollY)) - at) < 5);
 });
 test('التعارض يحفظ إدخال المستخدم ويعرض الأحدث', async () => {
   await i.goto(s.base + '/a/shifa'); await addWork(i, '2026-12-20', 'أصل'); await y.goto(s.base + '/a/shifa'); await y.getByText('أصل').click(); await i.getByText('أصل').click();

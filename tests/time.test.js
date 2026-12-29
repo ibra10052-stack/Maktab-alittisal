@@ -27,6 +27,7 @@ const at = async (t) => { s.setNow(t); await sleep(1300); };
 
 test('التذكيرات والدفع: المواعيد والمستلمون والخصوصية وعدم التكرار', async () => {
   assert.equal((await i.post('push', sub('/i'))).s, 200); assert.equal((await y.post('push', sub('/y'))).s, 200); assert.equal((await a.post('push', sub('/a'))).s, 200);
+  assert.deepEqual((await i.post('push', { ...sub('/i'), hello: true })).b, { on: true, sent: true }); assert.deepEqual([got.at(-1).to, got.at(-1).body], ['/i', 'الإشعارات مفعّلة']); assert.equal((await i.post('push', { ...sub('/gone'), hello: true })).b.sent, false); await i.post('push', sub('/i'));
   assert.equal((await a.post('push', { ...sub('/a'), endpoint: 'https://169.254.169.254/x' })).s, 422);
   const t = id(), w = id(), d = id(), past = id();
   await i.post('tasks', { id: t, assoc: 'shifa', title: 'موعد خاص', details: 'سر', date: '2027-01-12' });

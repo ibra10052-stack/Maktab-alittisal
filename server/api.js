@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { cfg, now } from './env.js';
 import { sys, tx, hashPassword, checkPassword } from './db.js';
 import { HttpError, uuid, date, month, text, line, assoc, int, body } from './http.js';
-import { emit, kick, notify, schedule, pushHostOk } from './live.js';
+import { emit, hello, kick, notify, schedule, pushHostOk } from './live.js';
 import { confirm, discard, link, reserve } from './files.js';
 import { lastDay, riyadhDay } from '../web/src/dates.js';
 
@@ -305,7 +305,7 @@ async function subscribe(s, b) {
   if (!pushHostOk(b.endpoint) || b.endpoint.length > 2000 || !/^[\w-]{80,100}$/.test(k.p256dh) || !/^[\w-]{16,32}$/.test(k.auth)) throw new HttpError(422, 'push');
   await sys((c) => c.q(`INSERT INTO push_subscriptions VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (endpoint) DO UPDATE
     SET session_id = excluded.session_id, user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`, [b.endpoint, s.id, s.user.id, k.p256dh, k.auth, ts()]));
-  return { on: true };
+  return { on: true, ...(b.hello === true ? { sent: await hello({ endpoint: b.endpoint, p256dh: k.p256dh, auth: k.auth }) } : {}) };
 }
 
 /* ---------- المسارات ---------- */

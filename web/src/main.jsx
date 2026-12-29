@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ar, dayName, isMonth, longG, longH, addDays, riyadhDay } from './dates.js';
-import { api, at, ASSOCS, assocOf, click, connect, invalidate, login, logout, message, navigate, needsInstall, place, pushOff, pushOn, pushState, setMe, setNow, today, useData, useOnline, useRoute } from './lib.js';
+import { api, at, ASSOCS, assocOf, click, connect, invalidate, login, logout, message, navigate, place, pushOff, pushOn, pushState, setMe, setNow, today, useData, useOnline, useRoute } from './lib.js';
 import { ErrorLine, Failed, Icon, Loading, Modal, useSave } from './ui.jsx';
 import { Plan, Project, ProjectForm, Projects } from './plan.jsx';
 import { Month, Year } from './tasks.jsx';
@@ -56,23 +56,35 @@ function Password({ onClose, toast }) {
   return <Modal title="تغيير كلمة المرور" onClose={onClose}><form noValidate onSubmit={(e) => { e.preventDefault(); if (f.next !== f.again) s.fail('الكلمتان غير متطابقتين'); else s.save(); }}><div class="modal-body">{F({ k: 'current', label: 'كلمة المرور الحالية', ac: 'current-password' })}{F({ k: 'next', label: 'كلمة المرور الجديدة', ac: 'new-password' })}{F({ k: 'again', label: 'تأكيد كلمة المرور', ac: 'new-password' })}<ErrorLine>{s.err}</ErrorLine></div>
     <footer class="modal-foot"><button class="btn primary" disabled={s.busy}>حفظ</button><button type="button" class="btn ghost" onClick={onClose}>إلغاء</button></footer></form></Modal>;
 }
-const PUSH = { on: 'مفعّلة', off: 'غير مفعّلة', denied: 'محظورة من الجهاز', none: 'غير مدعومة' };
-function Account({ me, toast }) {
-  const [open, setOpen] = useState(false), [pw, setPw] = useState(false), [push, setPush] = useState('off'), [busy, setBusy] = useState(false);
-  useEffect(() => { pushState().then(setPush, () => {}); }, []);
+const PUSH = { install: 'من الشاشة الرئيسية', on: 'مفعّلة', off: 'غير مفعّلة', denied: 'محظورة من الجهاز', none: 'غير مدعومة' };
+const pushWatch = new Set();
+function usePush(toast) {
+  const [push, set] = useState(null), [busy, setBusy] = useState(false), [steps, setSteps] = useState(false);
+  const share = (v) => pushWatch.forEach((f) => f(v));
+  useEffect(() => { pushWatch.add(set); pushState().then(set, () => {}); return () => pushWatch.delete(set); }, []);
   const flip = async () => {
-    if (push === 'none' && needsInstall()) { toast('أضف الموقع إلى الشاشة الرئيسية أولًا'); return; }
-    if (busy) return; setBusy(true);
-    try { setPush(await (push === 'on' ? pushOff() : pushOn())); } catch { setPush('off'); toast('تعذّر التفعيل'); }
+    if (push === 'install') { setSteps(true); return; }
+    if (busy || push === null) return; setBusy(true);
+    try { share(await (push === 'on' ? pushOff() : pushOn())); } catch (e) { pushState().then(share, () => {}); toast(e.code === 'hello' ? 'فُعّلت، ولم يصل الإشعار التجريبي' : 'تعذّر التفعيل'); }
     setBusy(false);
   };
+  const guide = steps && <Modal title="تفعيل الإشعارات" onClose={() => setSteps(false)}><div class="modal-body"><ol class="steps"><li>زر المشاركة في Safari</li><li>إضافة إلى الشاشة الرئيسية</li><li>فتح الموقع من أيقونته</li><li>تفعيل الإشعارات</li></ol></div></Modal>;
+  return { push, busy, flip, guide };
+}
+function AskPush({ me, toast }) {
+  const key = 'later-' + me.id, [hide, setHide] = useState(Boolean(localStorage.getItem(key))), { push, busy, flip, guide } = usePush(toast);
+  if (hide || (push !== 'off' && push !== 'install')) return null;
+  return <div class="askpush"><button type="button" class="btn primary" disabled={busy} onClick={flip}><Icon n="bell" />تفعيل الإشعارات</button><button type="button" class="icon-btn" aria-label="إخفاء" onClick={() => { localStorage.setItem(key, '1'); setHide(true); }}><Icon n="x" /></button>{guide}</div>;
+}
+function Account({ me, toast }) {
+  const [open, setOpen] = useState(false), [pw, setPw] = useState(false), { push, busy, flip, guide } = usePush(toast);
   return (
     <div class="holder"><button type="button" class="user" aria-expanded={open} onClick={() => setOpen(!open)}>{me.name}<Icon n="down" s={16} /></button>
       {open && <Pop label="الحساب" onClose={() => setOpen(false)}><ul class="menu">
         <li><button type="button" onClick={() => { setOpen(false); setPw(true); }}>تغيير كلمة المرور</button></li>
-        <li><button type="button" role="switch" aria-checked={push === 'on'} disabled={busy} onClick={flip}>إشعارات الجوال<small>{PUSH[push]}</small></button></li>
+        <li><button type="button" role="switch" aria-checked={push === 'on'} disabled={busy} onClick={flip}>إشعارات الجوال<small>{PUSH[push] || ''}</small></button></li>
         <li><button type="button" onClick={() => logout().catch(() => toast('تعذّر الاتصال'))}>تسجيل الخروج</button></li></ul></Pop>}
-      {pw && <Password toast={toast} onClose={() => setPw(false)} />}</div>
+      {pw && <Password toast={toast} onClose={() => setPw(false)} />}{guide}</div>
   );
 }
 
@@ -89,8 +101,8 @@ function Top({ me, assoc, home, toast }) {
     </header>
   );
 }
-const Home = ({ me }) => (
-  <><h1 class="big">مكتب الاتصال</h1>
+const Home = ({ me, toast }) => (
+  <><h1 class="big">مكتب الاتصال</h1><AskPush me={me} toast={toast} />
     <div class="cards">{ASSOCS.map((a) => { const h = me.role === 'designer' ? `/a/${a.id}/designs` : `/a/${a.id}`; return <a key={a.id} class={`card a-${a.id}`} href={at(h)} aria-label={a.name} onClick={click(h)}><img src={at(`/img/${a.id}.png`)} alt="" /></a>; })}</div>
     {me.role === 'director' && <Year />}</>
 );
@@ -131,7 +143,7 @@ function App({ me }) {
   const toast = (t) => { setMsg(t); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 4000); };
   const a = p[0] === 'a' && assocOf(p[1]);
   let page = null, back = false;
-  if (!p.length) page = <Home me={me} />;
+  if (!p.length) page = <Home me={me} toast={toast} />;
   else if (a && me.role === 'designer' && p[2] !== 'designs') page = <Bounce key={path} to={`/a/${a.id}/designs`} />;
   else if (a && (!p[2] || p[2] === 'projects' || p[2] === 'designs')) page = <Assoc key={a.id} a={a} rest={p.slice(2)} me={me} toast={toast} />;
   else if (p[0] === 'calendar' && me.role === 'director' && isMonth(p[1])) page = <Month key="cal" ym={p[1]} toast={toast} />;
