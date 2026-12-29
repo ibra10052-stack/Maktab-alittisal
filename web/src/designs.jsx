@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ar, isMonth, longG, longH, riyadhDay } from './dates.js';
 import { api, at, assocOf, invalidate, message, navigate, setQuery, today, useData, useNarrow, useRoute, uuid, click } from './lib.js';
-import { Chip, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, MonthGrid, MonthNav, useSave } from './ui.jsx';
+import { Confirm, Chip, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, MonthGrid, MonthNav, useSave } from './ui.jsx';
 import { dayName } from './dates.js';
 
 const ST = { new: 'جديد', progress: 'قيد التنفيذ', delivered: 'تم التسليم', revision: 'مطلوب تعديل' };
@@ -167,7 +167,7 @@ export function Design({ assoc, id, me, toast }) {
   const noteAfter = (seq) => d.revisions.find((r) => r.after_seq === seq);
   return (
     <section class={`panel design b-${d.status}`}>
-      <header class="dhead"><div class="line"><State d={d} />{late(d) && <Late />}<span class="muted">طلب {ar(d.number)}</span></div><h1 dir="auto">{d.title}</h1>
+      <header class="dhead"><div class="line"><State d={d} />{late(d) && <Late />}<span class="muted">طلب {ar(d.number)}</span>{!designer && <button type="button" class="icon-btn del" aria-label="حذف الطلب" onClick={() => setMode('del')}><Icon n="trash" /></button>}</div><h1 dir="auto">{d.title}</h1>
         <dl class="facts"><div><dt>الجمعية</dt><dd>{assocOf(d.assoc).name}</dd></div><div><dt>صاحب الطلب</dt><dd>{d.requester}</dd></div>
           {(d.due || !designer) && <div><dt>موعد التسليم</dt><dd>{d.due ? <Due iso={d.due} /> : <span class="muted">بلا موعد</span>}{!designer && <button type="button" class="icon-btn" aria-label="تعديل موعد التسليم" onClick={() => setMode('due')}><Icon n="edit" s={18} /></button>}</dd></div>}</dl>
         {designer && d.status === 'new' && <><ErrorLine>{take.err}</ErrorLine><button type="button" class="btn primary" disabled={take.busy} onClick={() => take.save()}>استلام</button></>}
@@ -180,6 +180,10 @@ export function Design({ assoc, id, me, toast }) {
       {d.content.trim() && <section class="block"><div class="bh"><h2>المحتوى المكتوب</h2><button type="button" class="btn small ghost" onClick={copy}><Icon n="copy" s={16} />نسخ</button></div><p class="pre content" dir="auto">{d.content}</p></section>}
       {d.files.length > 0 && <section class="block"><h2>مرفقات الطلب</h2><FileList files={d.files} toast={toast} /></section>}
       {mode === 'due' && <DueForm d={d} refresh={refresh} onClose={() => setMode(null)} />}
+      {mode === 'del' && <Confirm title={`حذف طلب «${d.title}»؟`} text={d.files.length || d.deliveries.length ? 'ستُحذف معه ملفاته' : null} onClose={() => setMode(null)} onYes={async () => {
+        try { await api('DELETE', `designs/${id}?version=${d.version}`); } catch (e) { if (e.status === 409) { reload(); setMode(null); toast('تغيّر الطلب، راجعه ثم احذفه'); return; } throw e; }
+        navigate(`/a/${assoc}/designs`, { replace: true, stay: false }); refresh();
+      }} />}
       {mode === 'revise' && <Revise d={d} refresh={refresh} onClose={() => setMode(null)} />}
     </section>
   );

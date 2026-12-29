@@ -168,3 +168,4 @@ i, em { font-style: normal; }
   .modal.typing textarea.input { min-height: 130px; max-height: max(130px, calc(var(--vh) - 200px)); }
   .modal.typing .modal-head { padding-block: 6px 4px; align-items: center; } .modal.typing .modal-head p { display: none; } .modal.typing .modal-head h2 { font-size: 21px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; } .modal.typing .modal-foot { padding-block: 8px; }
 }
+.dhead .del { margin-inline-start: auto; color: #8A1A0C; }

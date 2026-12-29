@@ -27,3 +27,8 @@ test('سالم: البطاقات تفتح التصاميم وحدها، وقائ
   await a.goto(s.base + "/"); await a.locator('.cards a').nth(1).click(); await a.locator('.dlist').getByText('دعوة').waitFor(); assert.equal(await a.locator('.tabs').count(), 0); assert.equal(await btn(a, 'طلب تصميم').count(), 0); await btn(a, 'تقويم').click(); await a.locator('.grid .work').getByText('دعوة').waitFor(); await a.goto(s.base + '/a/huda'); await a.waitForURL(/huda\/designs/); await a.goto(s.base + '/a/huda/projects'); await a.waitForURL(/huda\/designs/);
   await btn(y, 'تعديل موعد التسليم').click(); await btn(dlg(y), 'إزالة الموعد').click(); await btn(dlg(y), 'حفظ').click(); await y.getByText('بلا موعد').waitFor(); await a.locator('.dlist').getByText('دعوة').waitFor(); assert.equal(await a.locator('.dlist .due .h').count(), 0); assert.deepEqual([...i.errs, ...y.errs, ...a.errs], []);
 });
+
+test('أيقونة حذف الطلب: بتأكيد، وتختفي عند سالم ويختفي الطلب من شاشته', async () => {
+  await y.goto(s.base + '/a/huda/designs'); await y.locator('.dlist').getByText('دعوة').click(); await state(y, 'جديد'); await a.goto(y.url()); await state(a, 'جديد'); assert.equal(await btn(a, 'حذف الطلب').count(), 0);
+  await btn(y, 'حذف الطلب').click(); if (process.env.SHOTS) await y.screenshot({ path: process.env.SHOTS + '/del.png' }); await btn(dlg(y), 'إلغاء').click(); await state(y, 'جديد'); await btn(y, 'حذف الطلب').click(); await btn(dlg(y), 'حذف').click(); await y.getByText('لا توجد طلبات').waitFor(); assert.ok(y.url().endsWith('/a/huda/designs')); await a.getByText('لم يعد هذا الطلب موجودًا').waitFor();
+});

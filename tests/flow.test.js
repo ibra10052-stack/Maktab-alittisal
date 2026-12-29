@@ -86,3 +86,12 @@ test('الإشعارات: إضافة أحمد تصل مصطفى، وإنجاز �
   let v = 1; for (const done of [true, false, true]) v = (await y.patch('works/' + w.id, { done, version: v })).b.version; assert.equal(await has(i, 'work_done'), 1); assert.equal(await has(y, 'work_done'), 0);
   const n = (await i.get('bell')).b; await i.post('read', { all: true, upto: Math.max(...n.list.map((x) => x.id)) }); assert.equal((await i.get('bell')).b.unread, 0); assert.ok((await y.get('bell')).b.unread > 0); assert.equal((await plan(i, '2027-06', 'huda'))[0].done, true);
 });
+
+test('حذف طلب التصميم: للمديرين وحدهما، ويزيل ملفاته وتنبيهاته، ويرفض النسخة القديمة', async () => {
+  const f = await i.upload('مرفق.png', PNG), d = { id: id(), assoc: 'huda', title: 'للحذف', content: 'ن', due: '2027-12-05', files: [f.id] }, D = 'designs/' + d.id; await i.post('designs', d); await a.post(D + '/receive');
+  const out = await a.upload('ناتج.png', PNG); await a.post(D + '/deliver', { id: id(), files: [out.id] }); const v = (await i.get(D)).b.version, rows = async (q) => (await s.db.query(q)).rowCount;
+  assert.equal((await a.del(`${D}?version=${v}`)).s, 403); assert.equal((await y.del(`${D}?version=${v - 1}`)).s, 409); assert.equal((await i.get(D)).b.files.length, 1); assert.equal((await i.file(f.id)).s, 200);
+  y.events.length = 0; assert.equal((await y.del(`${D}?version=${v}`)).s, 200); for (const c of [i, y, a]) { assert.equal((await c.get(D)).s, 404); for (const x of [f.id, out.id]) assert.equal((await c.get('files/' + x)).s, 404); assert.ok(!(await c.get('bell')).b.list.some((n) => n.item_id === d.id)); }
+  await until(() => y.saw('designs:huda')); await until(async () => !(await rows(`SELECT 1 FROM maktab.files WHERE id IN ('${f.id}','${out.id}')`)));
+  for (const q of ['deliveries WHERE design_id', 'notifications WHERE item_id', 'reminders WHERE item_id']) assert.equal(await rows(`SELECT 1 FROM maktab.${q} = '${d.id}'`), 0); assert.equal((await y.del(`${D}?version=${v}`)).s, 404);
+});

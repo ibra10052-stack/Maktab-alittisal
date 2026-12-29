@@ -3,7 +3,7 @@ import { cfg, now } from './env.js';
 import { sys, tx, hashPassword, checkPassword } from './db.js';
 import { HttpError, uuid, date, month, text, line, assoc, int, body } from './http.js';
 import { emit, hello, kick, notify, schedule, pushHostOk } from './live.js';
-import { confirm, discard, link, reserve } from './files.js';
+import { confirm, discard, dropObjects, link, reserve } from './files.js';
 import { lastDay, riyadhDay } from '../web/src/dates.js';
 
 const DIRECTOR = 1, ASSISTANT = 2, DESIGNER = 3, MANAGERS = [DIRECTOR, ASSISTANT], ALL = [1, 2, 3];
@@ -271,6 +271,18 @@ const setDue = (s, id, b) => step(s, id, async (c, d) => {
   await schedule(c, 'design', id, d.status === 'delivered' ? null : due, [d.designer_id, d.requester_id]);
   await notify(c, [d.designer_id], 'design_due', 'design', id, s.user.id);
 });
+// الصلاحية تفحصها القاعدة أيضًا، والملفات تُعطَّل فورًا ثم تُزال من المخزن، وما تعذّرت إزالته تزيله الصيانة الدورية
+const deleteDesign = (s, id, q) => tx(s.user, async (c) => {
+  const d = await lockDesign(c, id);
+  if (d.version !== +q.get('version')) throw conflict(await getDesign(c, id));
+  const gone = (await c.sys("UPDATE files SET design_id = NULL, delivery_id = NULL, complete = false, created_at = 'epoch' WHERE design_id = $1 AND is_manager() RETURNING id", [id])).map((f) => f.id);
+  if (!(await c.sys('DELETE FROM designs WHERE id = $1 AND is_manager() RETURNING id', [id])).length) throw new HttpError(403);
+  await c.sys('DELETE FROM notifications WHERE item_id = $1', [id]);
+  await c.sys('DELETE FROM reminders WHERE item_id = $1', [id]);
+  await touchDesign(c, d.assoc);
+  if (gone.length) c.after.push(async () => { await dropObjects(gone); await sys((x) => x.q('DELETE FROM files WHERE id = ANY($1) AND design_id IS NULL', [gone])); });
+  return {};
+});
 
 /* ---------- الجرس ---------- */
 const bell = (s) => tx(s.user, async (c) => {
@@ -350,6 +362,7 @@ export async function api(req, s, parts, q, conf) {
     case 'POST designs': manager(s); return createDesign(s, b);
     case 'GET designs/:id': return tx(s.user, (c) => getDesign(c, id));
     case 'PATCH designs/:id': manager(s); return setDue(s, id, b);
+    case 'DELETE designs/:id': manager(s); return deleteDesign(s, id, q);
     case 'POST designs/:id/receive': designer(s); return receive(s, id);
     case 'POST designs/:id/deliver': designer(s); return deliver(s, id, b);
     case 'POST designs/:id/revise': manager(s); return revise(s, id, b);
