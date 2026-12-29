@@ -114,12 +114,13 @@ export function ProjectForm({ assoc, project, onClose }) {
 }
 
 export function Projects({ assoc }) {
-  const { data, error, loading, reload } = useData(`projects?assoc=${assoc}`, [`projects:${assoc}`]);
+  const { data, error, loading, reload } = useData(`projects?assoc=${assoc}`, [`projects:${assoc}`]), [add, setAdd] = useState(false);
   return (
     <section class="panel">
-      <div class="tools"><h1>خطط المشاريع</h1></div>
+      <div class="tools"><h1>خطط المشاريع</h1><button type="button" class="btn primary" onClick={() => setAdd(true)}><Icon n="plus" />إضافة مشروع</button></div>
       {loading && <Loading />}{error && <Failed retry={reload} />}
       {data && (data.length ? <ul class="names">{data.map((p) => { const h = `/a/${assoc}/projects/${p.id}`; return <li key={p.id}><a href={at(h)} onClick={click(h)}><bdi>{p.name}</bdi></a></li>; })}</ul> : <p class="empty">لا توجد مشاريع</p>)}
+      {add && <ProjectForm assoc={assoc} onClose={() => setAdd(false)} />}
     </section>
   );
 }

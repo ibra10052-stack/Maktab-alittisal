@@ -37,6 +37,19 @@ test('النوافذ كاملة والكتابة واسعة، ولوحة الم�
     await p.goto(s.base + '/a/youth/designs'); await btn(p, 'طلب تصميم').click(); assert.ok((await dlg(p).locator('textarea').boundingBox()).height >= 220); await p.context().close();
   }
 });
+test('الآيباد مع لوحة المفاتيح: الخانة الحالية كاملة، والانتقال بين الخانات، وزر الإرسال ظاهر', async () => {
+  for (const [width, height, kb] of [[1180, 820, 420], [820, 1180, 380], [390, 780, 330]]) {
+    const c = await b.newContext({ locale: 'ar-SA', viewport: { width, height }, hasTouch: true, isMobile: true }); await c.addInitScript(() => { const v = Object.assign(new EventTarget(), { scale: 1, offsetTop: 0, height: innerHeight }); Object.defineProperty(window, 'visualViewport', { value: v }); window.kb = (n) => { v.height = innerHeight - n; v.dispatchEvent(new Event('resize')); }; });
+    const p = await c.newPage(); await p.goto(s.base + '/'); await enter(p, 'احمد'); await p.locator('.cards').waitFor(); await p.goto(s.base + '/a/youth/designs'); await btn(p, 'طلب تصميم').click(); const d = dlg(p); await d.locator('.hops button').nth(2).waitFor();
+    assert.equal(await p.evaluate(() => document.activeElement.maxLength), 300, 'الخانة الأولى جاهزة للكتابة'); await p.evaluate((n) => window.kb(n), kb); await sleep(150);
+    const seen = async (sel) => { await sleep(120); const [x, h, f] = await Promise.all([d.locator(sel).boundingBox(), d.locator('.modal-head').boundingBox(), d.locator('.modal-foot').boundingBox()]); assert.ok(x.y >= h.y + h.height && x.y + x.height <= f.y + 1 && f.y + f.height <= height - kb + 1, JSON.stringify({ sel, width, x, h, f })); };
+    await seen('input.input'); await p.keyboard.type('عنوان'); await p.keyboard.press('Enter'); assert.equal(await p.evaluate(() => document.activeElement.tagName), 'TEXTAREA'); await p.keyboard.type('سطر '.repeat(12)); for (let n = 0; n < 14; n++) await p.keyboard.press('Enter'); await seen('textarea');
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/kb-${width}.png` });
+    await btn(d, 'الخانة السابقة').tap(); assert.equal(await p.evaluate(() => document.activeElement.value), 'عنوان'); await seen('input.input'); await btn(d, 'الخانة التالية').tap(); await btn(d, 'الخانة التالية').tap(); await d.locator('.picker').waitFor(); await p.evaluate(() => window.kb(0)); await sleep(150); assert.equal(await p.evaluate(() => document.activeElement.matches('input,textarea')), false, 'تنغلق لوحة المفاتيح مع التقويم');
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/date-${width}.png` });
+    await d.locator('.md').nth(20).tap(); assert.ok(await d.locator('.datebtn:not(.none)').count()); await btn(d, 'إلغاء').tap(); await d.waitFor({ state: 'hidden' }); await c.close();
+  }
+});
 test('الآيباد: زر التفعيل يدل على الشاشة الرئيسية، ويختفي بعد إخفائه', async () => {
   const c = await b.newContext({ locale: 'ar-SA', viewport: { width: 1180, height: 820 } }); await c.addInitScript(() => { delete window.PushManager; Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }); Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); });
   const p = await c.newPage(); await p.goto(s.base + '/'); await enter(p, 'مصطفى'); await btn(p, 'تفعيل الإشعارات').click(); assert.equal(await dlg(p).locator('.steps li').count(), 4); await btn(dlg(p), 'إغلاق').click(); await btn(p, 'إخفاء').click(); assert.equal(await btn(p, 'تفعيل الإشعارات').count(), 0); await p.reload(); await p.locator('.cards').waitFor(); await sleep(300); assert.equal(await btn(p, 'تفعيل الإشعارات').count(), 0); await c.close();

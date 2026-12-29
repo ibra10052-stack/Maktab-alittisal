@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ar, dayName, longG, longH, addDays, riyadhDay } from './dates.js';
 import { api, at, ASSOCS, assocOf, click, connect, invalidate, login, logout, message, navigate, place, pushOff, pushOn, pushState, setMe, setNow, today, useData, useOnline, useRoute } from './lib.js';
 import { ErrorLine, Failed, Icon, Loading, Modal, useSave } from './ui.jsx';
-import { Plan, Project, ProjectForm, Projects } from './plan.jsx';
+import { Plan, Project, Projects } from './plan.jsx';
 import { Month } from './tasks.jsx';
 import { Design, Designs } from './designs.jsx';
 
@@ -109,18 +109,17 @@ const Home = ({ me, toast }) => (
 
 const lastPlan = {};
 function Assoc({ a, rest, me, toast }) {
-  const [add, setAdd] = useState(false), base = `/a/${a.id}`, page = rest[0], r = useRoute(), manager = me.role !== 'designer';
+  const base = `/a/${a.id}`, page = rest[0], r = useRoute(), manager = me.role !== 'designer';
   if (manager && !page) lastPlan[a.id] = base + (r.q.size ? '?' + r.q : '');
   const L = ({ to, icon, children, on }) => <a class={`tab${on ? ' on' : ''}`} href={at(to)} aria-current={on ? 'page' : undefined} onClick={click(to)}><Icon n={icon} s={22} />{children}</a>;
   const plan = lastPlan[a.id] || base;
   return (
     <div class={`assoc a-${a.id}`}>
-      {manager && <div class="tabs"><L to={`${base}/designs`} icon="pen" on={page === 'designs'}>التصاميم</L><L to={`${base}/projects`} icon="folder" on={page === 'projects'}>خطط المشاريع</L><button type="button" class="tab add" onClick={() => setAdd(true)}><Icon n="plus" s={22} />إضافة مشروع</button></div>}
+      {manager && <div class="tabs"><L to={`${base}/designs`} icon="pen" on={page === 'designs'}>التصاميم</L><L to={`${base}/projects`} icon="folder" on={page === 'projects'}>خطط المشاريع</L></div>}
       {(page && (manager || rest[1])) && <p class="crumbs">{manager && <a href={at(plan)} onClick={click(plan)}><Icon n="prev" s={16} />خطة النشر</a>}{rest[1] && <a href={at(`${base}/${page}`)} onClick={click(`${base}/${page}`)}><Icon n="prev" s={16} />{page === 'projects' ? 'خطط المشاريع' : 'التصاميم'}</a>}</p>}
       {!page && <Plan assoc={a.id} title="خطة النشر" toast={toast} />}
       {page === 'projects' && (rest[1] ? <Project key={rest[1]} assoc={a.id} id={rest[1]} toast={toast} /> : <Projects assoc={a.id} />)}
       {page === 'designs' && (rest[1] ? <Design key={rest[1]} assoc={a.id} id={rest[1]} me={me} toast={toast} /> : <Designs assoc={a.id} me={me} />)}
-      {add && <ProjectForm assoc={a.id} onClose={() => setAdd(false)} />}
     </div>
   );
 }

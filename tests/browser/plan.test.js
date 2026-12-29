@@ -7,15 +7,15 @@ after(async () => { await b.close(); await s.stop(); });
 const card = (p, n) => p.locator('.cards a').nth(n), cell = (p, d) => p.locator(`[data-day="${d}"]`);
 async function addWork(p, d, t) { await cell(p, d).locator('.cell-bg').click({ position: { x: 12, y: 14 } }); await dlg(p).getByLabel('عنوان العمل').fill(t); await btn(dlg(p), 'حفظ').click(); await dlg(p).waitFor({ state: 'hidden' }); }
 
-test('البطاقة تفتح الشهر الحالي مباشرة وفوقه الأزرار الثلاثة', async () => {
+test('البطاقة تفتح الشهر الحالي مباشرة وفوقه الزران، والإضافة داخل خطط المشاريع', async () => {
   for (const p of [i, y]) for (const [n, a] of [[0, 'youth'], [1, 'huda'], [2, 'shifa']]) {
     await p.goto(s.base + "/"); await card(p, n).click(); await p.locator('.grid').waitFor(); assert.equal(new URL(p.url()).pathname, '/maktab/a/' + a);
-    assert.deepEqual((await p.locator('.tabs .tab').allInnerTexts()).map((t) => t.trim()), ['التصاميم', 'خطط المشاريع', 'إضافة مشروع']); assert.match(await p.locator('.mtitle strong').innerText(), /ديسمبر ٢٠٢٦/);
-    const bb = await Promise.all([0, 1, 2].map((k) => p.locator('.tabs .tab').nth(k).boundingBox())); assert.ok(bb[0].x > bb[1].x && bb[1].x > bb[2].x);
+    assert.deepEqual((await p.locator('.tabs .tab').allInnerTexts()).map((t) => t.trim()), ['التصاميم', 'خطط المشاريع']); assert.equal(await btn(p, 'إضافة مشروع').count(), 0); assert.match(await p.locator('.mtitle strong').innerText(), /ديسمبر ٢٠٢٦/);
+    const bb = await Promise.all([0, 1].map((k) => p.locator('.tabs .tab').nth(k).boundingBox())); assert.ok(bb[0].x > bb[1].x);
   }
 });
 test('مثال بارع من حسابين بتحديث فوري', async () => {
-  await i.goto(s.base + '/a/youth'); await y.goto(s.base + '/a/youth'); await btn(i, 'إضافة مشروع').click(); await dlg(i).getByLabel('اسم المشروع').fill('بارع'); await btn(dlg(i), 'حفظ').click();
+  await i.goto(s.base + '/a/youth/projects'); await y.goto(s.base + '/a/youth'); await btn(i, 'إضافة مشروع').click(); await dlg(i).getByLabel('اسم المشروع').fill('بارع'); await btn(dlg(i), 'حفظ').click();
   await i.waitForURL(/projects\/[0-9a-f-]{36}/); const proj = i.url(); await addWork(i, '2026-12-15', 'قصة أثر');
   await cell(y, '2026-12-15').getByText('قصة أثر').waitFor(); assert.match(await cell(y, '2026-12-15').innerText(), /بارع/);
   await addWork(y, '2026-12-15', 'منشور الجمعة'); await sleep(300); assert.equal(await cell(i, '2026-12-15').locator('.work').count(), 1);

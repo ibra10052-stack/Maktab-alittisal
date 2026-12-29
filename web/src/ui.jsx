@@ -4,33 +4,66 @@ import { ASSOCS, assocOf, message, today } from './lib.js';
 
 const P = {
   pen: 'M12 3 7.5 9.5 10 18h4l2.5-8.5L12 3Zm0 0v8M8 21h8', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', plus: 'M12 5v14M5 12h14',
-  bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 21h4', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z', down: 'm6 9 6 6 6-6',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 21h4', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6',
   next: 'm15 5-7 7 7 7', prev: 'm9 5 7 7-7 7', x: 'M6 6l12 12M18 6 6 18', check: 'm5 12 5 5 9-10', edit: 'M4 20h4L19 9l-4-4L4 16v4Z', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4', get: 'M12 4v11m-5-4 5 5 5-5M5 20h14', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0', again: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
 };
 export const Icon = ({ n, s = 20 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={P[n]} /></svg>;
 
+const fieldsOf = (d) => [...d.querySelectorAll('.field .input')].filter((e) => !e.disabled && e.offsetParent);
+const typed = (e) => e?.matches?.('input.input, textarea.input');
 export function Modal({ title, sub, onClose, children, wide }) {
-  const ref = useRef();
+  const ref = useRef(), [count, setCount] = useState(0);
+  const step = (n) => {
+    const l = fieldsOf(ref.current), i = l.findIndex((e) => e === document.activeElement || e === ref.current.last), t = l[i + n];
+    if (!t) return false;
+    if (typed(t)) t.focus({ preventScroll: true }); else if (t.getAttribute('aria-expanded') === 'false') t.click(); else ref.current.show(t);
+    return true;
+  };
   useLayoutEffect(() => {
-    const d = ref.current, back = document.activeElement;
+    const d = ref.current, back = document.activeElement, vv = window.visualViewport;
     d.showModal();
     document.documentElement.classList.add('locked');
-    const vv = window.visualViewport;
+    setCount(fieldsOf(d).length);
+    // تركيز صريح داخل لمسة المستخدم لتظهر لوحة المفاتيح مع النافذة
+    const first = document.activeElement; if (typed(first)) { d.last = first; first.focus({ preventScroll: true }); }
+    // الخانة الحالية كاملة بين رأس النافذة وأزرارها
+    d.show = (el) => {
+      d.last = el;
+      requestAnimationFrame(() => {
+        if (!d.open || !el.isConnected) return;
+        const q = (el.closest('.field') || el).getBoundingClientRect(), r = d.getBoundingClientRect();
+        const top = r.top + d.querySelector('.modal-head').offsetHeight + 6, end = r.bottom - (d.querySelector('.modal-foot')?.offsetHeight || 0) - 6;
+        if (q.top < top || q.height > end - top) d.scrollTop += q.top - top; else if (q.bottom > end) d.scrollTop += q.bottom - end;
+      });
+    };
     // ما تغطيه لوحة المفاتيح من أسفل، وما تزيحه الشاشة من أعلى
-    const fit = () => { d.style.setProperty('--kb', `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`); d.style.setProperty('--vt', `${Math.max(0, vv.offsetTop)}px`); };
-    vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
+    const fit = () => {
+      if (vv.scale > 1.05) return;
+      const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+      d.style.setProperty('--kb', `${kb}px`); d.style.setProperty('--vt', `${Math.max(0, vv.offsetTop)}px`); d.style.setProperty('--vh', `${vv.height}px`);
+      d.classList.toggle('typing', innerHeight - vv.height > 120);
+    };
+    const size = () => { fit(); if (d.last) d.show(d.last); };
+    const focus = (e) => { if (typed(e.target)) d.show(e.target); };
+    const tap = (e) => { const b = e.target.closest('.datebtn'); if (!b) return; if (typed(document.activeElement)) document.activeElement.blur(); d.show(b); };
+    if (vv) fit();
+    vv?.addEventListener('resize', size); vv?.addEventListener('scroll', fit); d.addEventListener('focusin', focus); d.addEventListener('click', tap);
     return () => {
-      vv?.removeEventListener('resize', fit); vv?.removeEventListener('scroll', fit);
+      vv?.removeEventListener('resize', size); vv?.removeEventListener('scroll', fit);
       if (!document.querySelector('dialog[open] ~ dialog[open]') && document.querySelectorAll('dialog[open]').length <= 1) document.documentElement.classList.remove('locked');
       back?.focus?.({ preventScroll: true });
     };
   }, []);
+  const enter = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('input.input') && step(1)) e.preventDefault(); };
+  const hold = (e) => e.preventDefault(); // يبقي لوحة المفاتيح مفتوحة أثناء الانتقال
   return (
-    <dialog ref={ref} class={wide ? 'modal wide' : 'modal'} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} class={`modal${wide ? ' wide' : ''}${count > 1 ? ' sheet' : ''}`} aria-label={title} onKeyDown={enter} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <header class="modal-head">
         <div><h2 dir="auto">{title}</h2>{sub}</div>
-        <button type="button" class="icon-btn" aria-label="إغلاق" onClick={onClose}><Icon n="x" /></button>
+        <span class="hops">{count > 1 && <><button type="button" class="icon-btn" aria-label="الخانة السابقة" onPointerDown={hold} onMouseDown={hold} onClick={() => step(-1)}><Icon n="up" s={24} /></button>
+          <button type="button" class="icon-btn" aria-label="الخانة التالية" onPointerDown={hold} onMouseDown={hold} onClick={() => step(1)}><Icon n="down" s={24} /></button></>}
+          <button type="button" class="icon-btn" aria-label="إغلاق" onClick={onClose}><Icon n="x" /></button></span>
       </header>
       {children}
     </dialog>
