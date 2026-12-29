@@ -67,6 +67,7 @@ export async function supabase(port, fnPort, dbUrl, secret, key) {
     }
     if (!admin) return json(r, 400, {});
     if (q.method === 'DELETE') { for (const x of JSON.parse(body).prefixes) objects.delete(`${o.slice(1)}/${x}`); return json(r, 200, []); }
+    if (q.method === 'POST') { objects.set(o.slice(1), { body, type: q.headers['content-type'] }); return json(r, 200, {}); }
     const f = objects.get(o.slice(1)); if (!f) return json(r, 400, {});
     const [, x, y] = /bytes=(\d+)-(\d+)/.exec(q.headers.range) || [0, 0, f.body.length], end = Math.min(+y, f.body.length - 1);
     r.writeHead(206, { 'content-type': f.type, 'content-range': `bytes ${x}-${end}/${f.body.length}` }); return r.end(f.body.subarray(+x, end + 1));
@@ -94,5 +95,5 @@ export async function supabase(port, fnPort, dbUrl, secret, key) {
     for (const [w, { subs, v2 }] of joined) if (subs.has(topic)) w.send(JSON.stringify(v2 ? [null, null, topic, 'broadcast', pay] : { ref: null, topic, event: 'broadcast', payload: pay }));
   });
   await new Promise((ok) => srv.listen(port, ok));
-  return { objects, log, stop: async () => { for (const w of joined.keys()) w.terminate(); srv.closeAllConnections(); srv.close(); await db.end(); } };
+  return { objects, log, secret, stop: async () => { for (const w of joined.keys()) w.terminate(); srv.closeAllConnections(); srv.close(); await db.end(); } };
 }

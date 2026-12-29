@@ -45,7 +45,7 @@ export async function start(port, extra = {}) {
   // كما يفعل pg_cron كل دقيقة، لكن أسرع
   let on = true; const beat = (async () => { while (on) { await tick(); await sleep(400); } })();
   return {
-    base: origin + BASE.slice(0, -1), api, db, sb, seed, cron, log: () => log, restart: async () => { await down(); await up(); },
+    url, sbUrl, base: origin + BASE.slice(0, -1), api, db, sb, seed, cron, log: () => log, restart: async () => { await down(); await up(); },
     setNow: (iso) => fs.writeFileSync(clock, String(Date.parse(iso) - Date.now())),
     stop: async () => { on = false; await beat; await down(); await sb.stop(); web.closeAllConnections(); web.close(); await db.end(); await admin.query(`DROP DATABASE ${name}`); await admin.end(); fs.rmSync(clock); },
   };
