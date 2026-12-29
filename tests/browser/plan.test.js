@@ -1,0 +1,56 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { btn, dlg, enter, id, launch, page, sleep, start, team } from './kit.js';
+let s, b, i, y, api; const M = '2026-12';
+before(async () => { s = await start(8111); s.setNow('2026-12-10T10:00:00+03:00'); b = await launch(); api = await team(s); [i, y] = await Promise.all([page(b, s.base, 'احمد'), page(b, s.base, 'مصطفى')]); });
+after(async () => { await b.close(); await s.stop(); });
+const card = (p, n) => p.locator('.cards a').nth(n), cell = (p, d) => p.locator(`[data-day="${d}"]`);
+async function addWork(p, d, t) { await cell(p, d).locator('.cell-bg').click({ position: { x: 12, y: 14 } }); await dlg(p).getByLabel('عنوان العمل').fill(t); await btn(dlg(p), 'حفظ').click(); await dlg(p).waitFor({ state: 'hidden' }); }
+
+test('البطاقة تفتح الشهر الحالي مباشرة وفوقه الأزرار الثلاثة', async () => {
+  for (const p of [i, y]) for (const [n, a] of [[0, 'youth'], [1, 'huda'], [2, 'shifa']]) {
+    await p.goto(s.base + "/"); await card(p, n).click(); await p.locator('.grid').waitFor(); assert.equal(new URL(p.url()).pathname, '/maktab/a/' + a);
+    assert.deepEqual((await p.locator('.tabs .tab').allInnerTexts()).map((t) => t.trim()), ['التصاميم', 'خطط المشاريع', 'إضافة مشروع']); assert.match(await p.locator('.mtitle strong').innerText(), /ديسمبر ٢٠٢٦/);
+    const bb = await Promise.all([0, 1, 2].map((k) => p.locator('.tabs .tab').nth(k).boundingBox())); assert.ok(bb[0].x > bb[1].x && bb[1].x > bb[2].x);
+  }
+});
+test('مثال بارع من حسابين بتحديث فوري', async () => {
+  await i.goto(s.base + '/a/youth'); await y.goto(s.base + '/a/youth'); await btn(i, 'إضافة مشروع').click(); await dlg(i).getByLabel('اسم المشروع').fill('بارع'); await btn(dlg(i), 'حفظ').click();
+  await i.waitForURL(/projects\/[0-9a-f-]{36}/); const proj = i.url(); await addWork(i, '2026-12-15', 'قصة أثر');
+  await cell(y, '2026-12-15').getByText('قصة أثر').waitFor(); assert.match(await cell(y, '2026-12-15').innerText(), /بارع/);
+  await addWork(y, '2026-12-15', 'منشور الجمعة'); await sleep(300); assert.equal(await cell(i, '2026-12-15').locator('.work').count(), 1);
+  await cell(y, '2026-12-15').getByText('قصة أثر').click(); await dlg(y).locator('.datebtn').click(); await btn(dlg(y), 'الشهر التالي').click(); await dlg(y).locator('.md').nth(4).click(); await btn(dlg(y), 'حفظ').click();
+  await cell(i, '2026-12-15').getByText('قصة أثر').waitFor({ state: 'detached' }); await btn(i, 'الشهر التالي').click(); await i.locator('.work').getByText('قصة أثر').waitFor(); assert.equal(await i.locator('.work').count(), 1);
+  await btn(y, 'الشهر التالي').click(); await btn(y, 'جدول').click(); await y.locator('.table .status').click(); await i.locator('.work .status.done').waitFor(); assert.equal(i.url().split('?')[0], proj);
+  await btn(y, 'تقويم').click(); await y.locator('.work .status.done').waitFor(); await y.reload(); await y.locator('.work .status.done').waitFor();
+  await y.locator('.work-title').click(); await btn(dlg(y), 'حذف').click(); await btn(dlg(y), 'إلغاء').click(); assert.equal(await y.locator('.work').count(), 1); await btn(dlg(y), 'حذف').click(); await btn(dlg(y), 'حذف').click(); await i.locator('.work').waitFor({ state: 'detached' });
+});
+test('الرجوع يستعيد الشهر والعرض وموضع التمرير', async () => {
+  const w = []; for (let n = 0; n < 24; n++) w.push(api.i.post('works', { id: id(), assoc: 'huda', title: 'عمل ' + n, date: `2027-02-${String(n + 1).padStart(2, '0')}` })); await Promise.all(w);
+  await i.goto(s.base + '/a/huda'); await btn(i, 'الشهر التالي').click(); await btn(i, 'الشهر التالي').click(); await btn(i, 'جدول').click(); await i.locator('tbody tr').nth(20).waitFor(); await i.evaluate(() => scrollTo(0, 700)); await sleep(250); const at = await i.evaluate(() => scrollY); assert.ok(at > 500);
+  await i.evaluate(() => document.querySelector('.tabs a').click()); await i.getByRole('heading', { name: 'التصاميم' }).waitFor(); await i.goBack(); await i.locator('tbody tr').nth(20).waitFor(); await sleep(400);
+  assert.match(i.url(), /m=2027-02/); assert.match(i.url(), /v=table/); assert.ok(Math.abs((await i.evaluate(() => scrollY)) - at) < 5);
+});
+test('التعارض يحفظ إدخال المستخدم ويعرض الأحدث', async () => {
+  await i.goto(s.base + '/a/shifa'); await addWork(i, '2026-12-20', 'أصل'); await y.goto(s.base + '/a/shifa'); await y.getByText('أصل').click(); await i.getByText('أصل').click();
+  await dlg(i).getByLabel('عنوان العمل').fill('من أحمد'); await btn(dlg(i), 'حفظ').click(); await i.getByText('من أحمد').waitFor(); await dlg(y).getByLabel('عنوان العمل').fill('من مصطفى'); await btn(dlg(y), 'حفظ').click();
+  await dlg(y).locator('.clash').getByText('من أحمد').waitFor(); assert.equal(await dlg(y).getByLabel('عنوان العمل').inputValue(), 'من مصطفى'); await btn(dlg(y), 'حفظ تعديلي').click(); await i.getByText('من مصطفى').waitFor();
+});
+test('انقطاع الشبكة لا يفقد الكتابة، والعودة تجلب ما فات', async () => {
+  await i.goto(s.base + '/a/shifa'); await cell(i, '2026-12-22').locator('.cell-bg').click({ position: { x: 12, y: 14 } }); await dlg(i).getByLabel('عنوان العمل').fill('أثناء الانقطاع'); await i.context().setOffline(true); await btn(dlg(i), 'حفظ').click(); await dlg(i).getByText('تعذّر الاتصال').waitFor(); assert.equal(await dlg(i).getByLabel('عنوان العمل').inputValue(), 'أثناء الانقطاع');
+  await api.y.post('works', { id: id(), assoc: 'shifa', title: 'فات أحمد', date: '2026-12-23' }); await i.context().setOffline(false); await btn(dlg(i), 'حفظ').dblclick(); await i.getByText('فات أحمد').waitFor(); await i.getByText('أثناء الانقطاع').waitFor(); assert.equal(await i.getByText('أثناء الانقطاع').count(), 1);
+});
+test('تقويمي: ثلاث مهام بألوانها، نقل وتغيير جمعية وإنجاز، وجهاز ثانٍ', async () => {
+  const j = await page(b, s.base, 'احمد'); await i.goto(s.base + "/"); assert.ok((await i.locator('#mycal').boundingBox()).y < 560); const day = i.locator('#m-2026-12 .md').nth(17); await day.click(); await i.waitForURL(/calendar\/2026-12/);
+  for (const [n, t] of [[0, 'مهمة أ'], [1, 'مهمة ب'], [2, 'مهمة ج']]) { if (n) { await dlg(i).waitFor({ state: 'hidden' }); await cell(i, '2026-12-18').locator('.cell-bg').click({ position: { x: 12, y: 14 } }); await btn(dlg(i), 'إضافة مهمة').click(); } await dlg(i).getByLabel('عنوان المهمة').fill(t); await dlg(i).locator('.pick label').nth(n).click(); await btn(dlg(i), 'حفظ').click(); await dlg(i).getByLabel('عنوان المهمة').waitFor({ state: 'hidden' }); if (n) await btn(dlg(i), 'إغلاق').click(); }
+  assert.deepEqual(await j.locator('#m-2026-12 .md').nth(17).locator('.dots i').evaluateAll((l) => l.map((x) => x.className)), ['a-youth', 'a-huda', 'a-shifa'], 'الجهاز الثاني');
+  await cell(i, '2026-12-18').getByText('مهمة أ').click(); await dlg(i).locator('.pick label').nth(2).click(); await dlg(i).locator('.datebtn').click(); await dlg(i).locator('.md').nth(27).click(); await btn(dlg(i), 'حفظ').click(); await cell(i, '2026-12-28').locator('.work.a-shifa').waitFor(); await cell(i, '2026-12-28').locator('.status').click(); await cell(i, '2026-12-28').locator('.status.done').waitFor();
+  assert.deepEqual(await j.locator('#m-2026-12 .md').nth(27).locator('.dots i').evaluateAll((l) => l.map((x) => x.className)), ['a-shifa']); await i.getByRole('button', { name: 'السنة ٢٠٢٦' }).click(); await i.locator('#m-2026-12').waitFor(); assert.equal((await api.i.get('works?assoc=shifa&month=2026-12')).b.some((w) => w.title.startsWith('مهمة')), false);
+});
+test('تبديل الحساب على الجهاز نفسه لا يترك أثرًا للتقويم الخاص', async () => {
+  const other = await i.context().newPage(); await other.goto(s.base + '/calendar/2026-12'); await other.getByText('مهمة ب').waitFor(); await i.goto(s.base + '/calendar/2026-12'); await i.getByText('مهمة ب').waitFor(); await i.locator('.user').click(); await btn(i, 'تسجيل الخروج').click(); await i.locator('#pw').waitFor(); await other.locator('#pw').waitFor(); assert.ok(!(await other.content()).includes('مهمة ب'));
+  await i.goto(s.base + "/"); await enter(i, 'مصطفى'); assert.equal(await i.locator('#mycal').count(), 0); assert.equal(await i.getByText('تقويمي').count(), 0);
+  for (let n = 0; n < 3; n++) { await i.goBack().catch(() => {}); await sleep(250); const h = await i.content(); assert.ok(!h.includes('مهمة') && !h.includes('تقويمي')); }
+  const tid = (await api.i.get('tasks?month=2026-12')).b[0].id; await i.goto(s.base + '/go/task/' + tid); await i.getByText('لم يعد هذا العنصر موجودًا').waitFor(); await i.goto(s.base + '/calendar/2026-12'); await i.locator('.cards').waitFor(); assert.equal(await i.locator('#mycal').count(), 0);
+  const store = await i.evaluate(async () => JSON.stringify([localStorage, sessionStorage, await caches.keys()])); assert.ok(!store.includes('مهمة')); assert.deepEqual([...i.errs, ...y.errs], []);
+});

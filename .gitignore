@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+*.dump
+build
+supabase/functions/api/index.js
+supabase/.temp
+*.sql.private
