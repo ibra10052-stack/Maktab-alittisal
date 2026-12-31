@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { addDays, dayName, isDate, isMonth, longG } from './dates.js';
-import { api, ASSOCS, assocOf, invalidate, message, setQuery, today, useData, useNarrow, useRoute, uuid } from './lib.js';
-import { AssocPick, Clash, Confirm, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, inRange, MiniMonth, MonthGrid, MonthNav, StatusBtn, useSave } from './ui.jsx';
+import { api, assocOf, invalidate, message, setQuery, today, useData, useNarrow, useRoute, uuid } from './lib.js';
+import { AssocPick, Clash, Confirm, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Legend, Loading, Modal, inRange, MiniMonth, MonthGrid, MonthNav, StatusBtn, useSave } from './ui.jsx';
 
 function TaskForm({ task, init, onClose, toast }) {
   const [cur, setCur] = useState(task), [f, setF] = useState({ title: task?.title || '', assoc: task?.assoc || null, details: task?.details || '', date: task?.date || init }), [del, setDel] = useState(false), [id] = useState(uuid);
@@ -86,7 +86,7 @@ export function Month({ toast }) {
     <section class="panel" id="mycal" aria-label="تقويمي">
       <div class="tools"><h2>تقويمي</h2>
         <MonthNav ym={ym} onMonth={(m, now) => { setDay(null); setQuery({ m: now ? null : m, d: now ? today() : null }); }} /></div>
-      <div class="legend" role="group" aria-label="الجمعية">{ASSOCS.map((a) => <button type="button" key={a.id} class={`a-${a.id}`} aria-pressed={only === a.id} onClick={() => setOnly(only === a.id ? null : a.id)}><i />{a.short}</button>)}</div>
+      <Legend only={only} onOnly={setOnly} />
       {loading && <Loading />}{error && <Failed retry={reload} />}
       <MonthGrid ym={ym} items={list} narrow={narrow} selected={d} tile={(t) => ({ cls: `a-${t.assoc}`, label: `${t.title}، ${assocOf(t.assoc).name}${t.done ? '، تم' : isLate(t.date, t.done) ? '، متأخر' : ''}` })} onTile={(t) => { setQuery({ d: t.date }); setOpen(t); }} onDay={pick} onMore={(iso) => { setQuery({ d: iso }); setDay(iso); }} />
       {day && <Modal title={dayName(day)} sub={<DayLabel iso={day} name={false} />} onClose={() => setDay(null)}>

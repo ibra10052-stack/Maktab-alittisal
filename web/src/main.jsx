@@ -101,22 +101,23 @@ function Top({ me, assoc, home, toast }) {
     </header>
   );
 }
+const isManager = (me) => me.role === 'director' || me.role === 'assistant';
 const Home = ({ me, toast }) => (
   <><div class="homehead"><h1 class="big">مكتب الاتصال</h1><AskPush me={me} toast={toast} /></div>
-    <div class="cards">{ASSOCS.map((a) => { const h = me.role === 'designer' ? `/a/${a.id}/designs` : `/a/${a.id}`; return <a key={a.id} class={`card a-${a.id}`} href={at(h)} aria-label={a.name} onClick={click(h)}><img src={at(`/img/${a.id}.png`)} alt="" /></a>; })}</div>
+    {me.role === 'designer' ? <Designs me={me} toast={toast} /> : <div class="cards">{ASSOCS.map((a) => { const h = isManager(me) ? `/a/${a.id}` : `/a/${a.id}/designs`; return <a key={a.id} class={`card a-${a.id}`} href={at(h)} aria-label={a.name} onClick={click(h)}><img src={at(`/img/${a.id}-w.png`)} alt="" /></a>; })}</div>}
     {me.role === 'director' && <div class="mine"><Month toast={toast} /></div>}</>
 );
 
 const lastPlan = {};
 function Assoc({ a, rest, me, toast }) {
-  const base = `/a/${a.id}`, page = rest[0], r = useRoute(), manager = me.role !== 'designer';
+  const base = `/a/${a.id}`, page = rest[0], r = useRoute(), manager = isManager(me);
   if (manager && !page) lastPlan[a.id] = base + (r.q.size ? '?' + r.q : '');
   const L = ({ to, icon, children, on }) => <a class={`tab${on ? ' on' : ''}`} href={at(to)} aria-current={on ? 'page' : undefined} onClick={click(to)}><Icon n={icon} s={22} />{children}</a>;
   const plan = lastPlan[a.id] || base;
   return (
     <div class={`assoc a-${a.id}`}>
       {manager && <div class="tabs"><L to={`${base}/designs`} icon="pen" on={page === 'designs'}>التصاميم</L><L to={`${base}/projects`} icon="folder" on={page === 'projects'}>خطط المشاريع</L></div>}
-      {(page && (manager || rest[1])) && <p class="crumbs">{manager && <a href={at(plan)} onClick={click(plan)}><Icon n="prev" s={16} />خطة النشر</a>}{rest[1] && <a href={at(`${base}/${page}`)} onClick={click(`${base}/${page}`)}><Icon n="prev" s={16} />{page === 'projects' ? 'خطط المشاريع' : 'التصاميم'}</a>}</p>}
+      {(page && (manager || rest[1])) && (me.role === 'designer' ? <p class="crumbs"><a href={at('/')} onClick={click('/')}><Icon n="prev" s={16} />التصاميم</a></p> : <p class="crumbs">{manager && <a href={at(plan)} onClick={click(plan)}><Icon n="prev" s={16} />خطة النشر</a>}{rest[1] && <a href={at(`${base}/${page}`)} onClick={click(`${base}/${page}`)}><Icon n="prev" s={16} />{page === 'projects' ? 'خطط المشاريع' : 'التصاميم'}</a>}</p>)}
       {!page && <Plan assoc={a.id} title="خطة النشر" toast={toast} />}
       {page === 'projects' && (rest[1] ? <Project key={rest[1]} assoc={a.id} id={rest[1]} toast={toast} /> : <Projects assoc={a.id} />)}
       {page === 'designs' && (rest[1] ? <Design key={rest[1]} assoc={a.id} id={rest[1]} me={me} toast={toast} /> : <Designs assoc={a.id} me={me} />)}
@@ -143,7 +144,8 @@ function App({ me }) {
   const a = p[0] === 'a' && assocOf(p[1]);
   let page = null, back = false;
   if (!p.length) page = <Home me={me} toast={toast} />;
-  else if (a && me.role === 'designer' && p[2] !== 'designs') page = <Bounce key={path} to={`/a/${a.id}/designs`} />;
+  else if (a && me.role === 'designer' && !(p[2] === 'designs' && p[3])) page = <Bounce key={path} to="/" />;
+  else if (a && !isManager(me) && p[2] !== 'designs') page = <Bounce key={path} to={`/a/${a.id}/designs`} />;
   else if (a && (!p[2] || p[2] === 'projects' || p[2] === 'designs')) page = <Assoc key={a.id} a={a} rest={p.slice(2)} me={me} toast={toast} />;
   else if (p[0] === 'go') page = <Go key={path} type={p[1]} id={p[2]} />;
   else { page = <Bounce key={path} to="/" />; back = true; }

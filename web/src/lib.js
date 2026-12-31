@@ -12,7 +12,7 @@ export const at = (path) => BASE + path;
 export const ASSOCS = [
   { id: 'youth', name: 'جمعية آفاق الخير الشبابية', short: 'آفاق الخير الشبابية' },
   { id: 'huda', name: 'جمعية آفاق الهدى للعناية بالمساجد', short: 'آفاق الهدى' },
-  { id: 'shifa', name: 'جمعية شفاء', short: 'شفاء' },
+  { id: 'shifa', name: 'جمعية شفا للتنمية الصحية المستدامة', short: 'شفا' },
 ];
 export const assocOf = (id) => ASSOCS.find((a) => a.id === id);
 export const uuid = () => crypto.randomUUID();

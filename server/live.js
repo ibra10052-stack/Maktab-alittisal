@@ -20,7 +20,7 @@ export async function notify(c, users, kind, type, id, actor = null) {
   const to = users.filter((u) => u !== actor);
   if (!to.length) return;
   await c.sys(`INSERT INTO notifications (user_id, kind, item_type, item_id, actor_id, created_at)
-    SELECT unnest($1::smallint[]), $2, $3, $4, $5, $6
+    SELECT id, $2, $3, $4, $5, $6 FROM users WHERE id = ANY($1)
     ON CONFLICT (user_id, kind, item_id) WHERE read_at IS NULL DO UPDATE SET created_at = excluded.created_at, actor_id = excluded.actor_id`,
   [to, kind, type, id, actor, new Date(now())]);
   await emit(c, to, ['bell']);

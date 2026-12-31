@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ar, isMonth, longG, longH, riyadhDay } from './dates.js';
-import { api, at, assocOf, invalidate, message, navigate, setQuery, today, useData, useNarrow, useRoute, uuid, click } from './lib.js';
-import { Confirm, Chip, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Loading, Modal, MonthGrid, MonthNav, useSave } from './ui.jsx';
+import { api, at, ASSOCS, assocOf, invalidate, message, navigate, setQuery, today, useData, useNarrow, useRoute, uuid, click } from './lib.js';
+import { Confirm, Chip, DateField, DayLabel, ErrorLine, Failed, Icon, isLate, Late, Legend, Loading, Modal, MonthGrid, MonthNav, useSave } from './ui.jsx';
 import { dayName } from './dates.js';
 
 const ST = { new: 'جديد', progress: 'قيد التنفيذ', delivered: 'تم التسليم', revision: 'مطلوب تعديل' };
@@ -94,21 +94,22 @@ function Request({ assoc, onClose }) {
 export function Designs({ assoc, me }) {
   const { q } = useRoute(), narrow = useNarrow(), designer = me.role === 'designer';
   const cal = designer && q.get('v') === 'cal', ym = isMonth(q.get('m')) ? q.get('m') : today().slice(0, 7);
-  const { data, error, loading, reload } = useData(`designs?assoc=${assoc}`, [`designs:${assoc}`]);
+  const { data, error, loading, reload } = useData(assoc ? `designs?assoc=${assoc}` : 'designs', assoc ? [`designs:${assoc}`] : ASSOCS.map((a) => `designs:${a.id}`)), [only, setOnly] = useState(null), all = (data || []).filter((d) => !only || d.assoc === only);
   const [form, setForm] = useState(false), [day, setDay] = useState(null);
-  const items = (data || []).filter((d) => d.due).map((d) => ({ ...d, date: d.due, done: d.status === 'delivered' }));
-  const row = (d) => { const h = `/a/${assoc}/designs/${d.id}`; return (
-    <article key={d.id} class={`work b-${d.status}`}><a class="work-title" href={at(h)} onClick={click(h)} dir="auto">{d.title}</a><div class="work-meta"><State d={d} />{late(d) && <Late />}</div></article>); };
+  const items = all.filter((d) => d.due).map((d) => ({ ...d, date: d.due, done: d.status === 'delivered' }));
+  const row = (d) => { const h = `/a/${d.assoc}/designs/${d.id}`; return (
+    <article key={d.id} class={`work task a-${d.assoc} b-${d.status}`}><a class="work-title" href={at(h)} onClick={click(h)} dir="auto">{d.title}</a><div class="work-meta"><State d={d} />{late(d) && <Late />}</div></article>); };
   return (
     <section class="panel">
       <div class="tools"><h1>التصاميم</h1>
         {designer && <div class="seg" role="group" aria-label="طريقة العرض"><button type="button" aria-pressed={!cal} onClick={() => setQuery({ v: null })}>قائمة</button><button type="button" aria-pressed={cal} onClick={() => setQuery({ v: 'cal' })}>تقويم</button></div>}
         {cal && <MonthNav ym={ym} onMonth={(m) => setQuery({ m })} />}
         {!designer && <button type="button" class="btn primary" onClick={() => setForm(true)}><Icon n="plus" />طلب تصميم</button>}</div>
+      {!assoc && <Legend only={only} onOnly={setOnly} />}
       {loading && <Loading />}{error && <Failed retry={reload} />}
-      {cal ? <MonthGrid ym={ym} items={items} narrow={narrow} selected={day} dot={(d) => `s-${d.status}`} renderItem={row} onMore={setDay} /> : data && (data.length ? (
-        <ul class="dlist">{data.map((d) => { const h = `/a/${assoc}/designs/${d.id}`; return (
-          <li key={d.id} class={`b-${d.status}`}><a href={at(h)} onClick={click(h)}><strong dir="auto">{d.title}</strong><span class="who">{d.requester}</span><span class="stt"><State d={d} />{late(d) && <Late />}</span>{d.due ? <Due iso={d.due} /> : <span class="due" />}</a></li>); })}</ul>
+      {cal ? <MonthGrid ym={ym} items={items} narrow={narrow} selected={day} dot={(d) => `s-${d.status}`} renderItem={row} onMore={setDay} /> : data && (all.length ? (
+        <ul class="dlist">{all.map((d) => { const h = `/a/${d.assoc}/designs/${d.id}`; return (
+          <li key={d.id} class={`a-${d.assoc} b-${d.status}`}><a href={at(h)} onClick={click(h)}><span class="dname"><strong dir="auto">{d.title}</strong>{!assoc && <small>{assocOf(d.assoc).name}</small>}</span><span class="who">{d.requester}</span><span class="stt"><State d={d} />{late(d) && <Late />}</span>{d.due ? <Due iso={d.due} /> : <span class="due" />}</a></li>); })}</ul>
       ) : <p class="empty">لا توجد طلبات</p>)}
       {day && <Modal title={dayName(day)} sub={<DayLabel iso={day} name={false} />} onClose={() => setDay(null)}><div class="modal-body daylist">{items.filter((d) => d.date === day).map(row)}</div></Modal>}
       {form && <Request assoc={assoc} onClose={() => setForm(false)} />}

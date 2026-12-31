@@ -6,9 +6,10 @@ import { emit, hello, kick, notify, schedule, pushHostOk } from './live.js';
 import { confirm, discard, dropObjects, link, reserve } from './files.js';
 import { lastDay, riyadhDay } from '../web/src/dates.js';
 
-const DIRECTOR = 1, ASSISTANT = 2, DESIGNER = 3, MANAGERS = [DIRECTOR, ASSISTANT], ALL = [1, 2, 3];
+const DIRECTOR = 1, ASSISTANT = 2, DESIGNER = 3, REQUESTER = 4, MANAGERS = [DIRECTOR, ASSISTANT], ASKERS = [...MANAGERS, REQUESTER], ALL = [...ASKERS, DESIGNER];
 const ts = () => new Date(now());
-const manager = (s) => { if (s.user.role === 'designer') throw new HttpError(403); };
+const manager = (s) => { if (!['director', 'assistant'].includes(s.user.role)) throw new HttpError(403); };
+const asker = (s) => { if (!['director', 'assistant', 'requester'].includes(s.user.role)) throw new HttpError(403); };
 const director = (s) => { if (s.user.role !== 'director') throw new HttpError(404); };
 const designer = (s) => { if (s.user.role !== 'designer') throw new HttpError(403); };
 
@@ -252,7 +253,7 @@ const deliver = (s, id, b) => step(s, id, async (c, d) => {
   await attach(c, s, files, id, did);
   await setStatus(c, id, 'delivered');
   await schedule(c, 'design', id, null, []);
-  await notify(c, MANAGERS, 'design_delivered', 'design', id, s.user.id);
+  await notify(c, ASKERS, 'design_delivered', 'design', id, s.user.id);
 });
 const revise = (s, id, b) => step(s, id, async (c, d) => {
   const rid = uuid(b.id), note = text(b.note, 20000);
@@ -275,8 +276,8 @@ const setDue = (s, id, b) => step(s, id, async (c, d) => {
 const deleteDesign = (s, id, q) => tx(s.user, async (c) => {
   const d = await lockDesign(c, id);
   if (d.version !== +q.get('version')) throw conflict(await getDesign(c, id));
-  const gone = (await c.sys("UPDATE files SET design_id = NULL, delivery_id = NULL, complete = false, created_at = 'epoch' WHERE design_id = $1 AND is_manager() RETURNING id", [id])).map((f) => f.id);
-  if (!(await c.sys('DELETE FROM designs WHERE id = $1 AND is_manager() RETURNING id', [id])).length) throw new HttpError(403);
+  const gone = (await c.sys("UPDATE files SET design_id = NULL, delivery_id = NULL, complete = false, created_at = 'epoch' WHERE design_id = $1 AND can_ask() RETURNING id", [id])).map((f) => f.id);
+  if (!(await c.sys('DELETE FROM designs WHERE id = $1 AND can_ask() RETURNING id', [id])).length) throw new HttpError(403);
   await c.sys('DELETE FROM notifications WHERE item_id = $1', [id]);
   await c.sys('DELETE FROM reminders WHERE item_id = $1', [id]);
   await touchDesign(c, d.assoc);
@@ -357,15 +358,15 @@ export async function api(req, s, parts, q, conf) {
     case 'PATCH tasks/:id': director(s); return patchTask(s, id, b);
     case 'DELETE tasks/:id': director(s); return deleteTask(s, id, q);
 
-    case 'GET designs': return tx(s.user, (c) => c.q(`SELECT ${DESIGN} FROM designs d JOIN users u ON u.id = d.requester_id WHERE d.assoc = $1
-      ORDER BY d.status = 'delivered', CASE WHEN d.status <> 'delivered' THEN d.due END NULLS LAST, CASE WHEN d.status = 'delivered' THEN d.updated_at END DESC, d.created_at`, [assoc(q.get('assoc'))]));
-    case 'POST designs': manager(s); return createDesign(s, b);
+    case 'GET designs': return tx(s.user, (c) => c.q(`SELECT ${DESIGN} FROM designs d JOIN users u ON u.id = d.requester_id WHERE ($1::text IS NULL OR d.assoc = $1)
+      ORDER BY d.status = 'delivered', CASE WHEN d.status <> 'delivered' THEN d.due END NULLS LAST, CASE WHEN d.status = 'delivered' THEN d.updated_at END DESC, d.created_at`, [q.has('assoc') ? assoc(q.get('assoc')) : null]));
+    case 'POST designs': asker(s); return createDesign(s, b);
     case 'GET designs/:id': return tx(s.user, (c) => getDesign(c, id));
-    case 'PATCH designs/:id': manager(s); return setDue(s, id, b);
-    case 'DELETE designs/:id': manager(s); return deleteDesign(s, id, q);
+    case 'PATCH designs/:id': asker(s); return setDue(s, id, b);
+    case 'DELETE designs/:id': asker(s); return deleteDesign(s, id, q);
     case 'POST designs/:id/receive': designer(s); return receive(s, id);
     case 'POST designs/:id/deliver': designer(s); return deliver(s, id, b);
-    case 'POST designs/:id/revise': manager(s); return revise(s, id, b);
+    case 'POST designs/:id/revise': asker(s); return revise(s, id, b);
     case 'POST uploads/:id': return reserve(s, id, b);
     case 'POST uploads/:id/done': return confirm(s, id);
     case 'DELETE uploads/:id': return discard(s, id);

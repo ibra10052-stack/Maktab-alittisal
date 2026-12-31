@@ -142,6 +142,7 @@ export const isLate = (date, done) => Boolean(date) && !done && date < today();
 export const StatusBtn = ({ done, onToggle, big }) => (
   <button type="button" class={`status ${done ? 'done' : 'todo'}${big ? ' big' : ''}`} aria-pressed={done} onClick={(e) => { e.stopPropagation(); onToggle(); }}>{done && <Icon n="check" s={14} />}{done ? 'تم' : 'لم يتم'}</button>
 );
+export const Legend = ({ only, onOnly }) => <div class="legend" role="group" aria-label="الجمعية">{ASSOCS.map((a) => <button type="button" key={a.id} class={`a-${a.id}`} aria-pressed={only === a.id} onClick={() => onOnly(only === a.id ? null : a.id)}><i />{a.short}</button>)}</div>;
 export const AssocPick = ({ value, onChange }) => (
   <fieldset class="field pick"><legend class="label">الجمعية</legend>
     {ASSOCS.map((a) => <label key={a.id} class={`a-${a.id}${value === a.id ? ' on' : ''}`}><input type="radio" name="assoc" required aria-label={a.name} checked={value === a.id} onChange={() => onChange(a.id)} /><i />{a.short}</label>)}

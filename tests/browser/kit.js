@@ -7,7 +7,7 @@ export async function page(b, base, name, opt = {}) {
   p.setDefaultTimeout(7000);
   p.on('pageerror', (e) => p.errs.push(e.message)); await p.goto(base + '/'); if (name) await enter(p, name); return p;
 }
-export async function enter(p, name) { await p.getByLabel('اسم المستخدم').fill(name); await p.locator('#pw').fill(PW); await p.getByRole('button', { name: 'تسجيل الدخول' }).click(); await p.locator('.cards').waitFor(); }
+export async function enter(p, name) { await p.getByLabel('اسم المستخدم').fill(name); await p.locator('#pw').fill(PW); await p.getByRole('button', { name: 'تسجيل الدخول' }).click(); await p.locator('.homehead').waitFor(); }
 export const btn = (p, name, exact = true) => p.getByRole('button', { name, exact });
 export const dlg = (p) => p.locator('dialog[open]').last();
 export const noX = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);

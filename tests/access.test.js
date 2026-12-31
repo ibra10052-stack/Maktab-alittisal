@@ -1,9 +1,9 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { Client, id, PW, sleep, start, team, until } from './kit.js';
-let s, i, y, a;
-before(async () => { s = await start(8101); ({ i, y, a } = await team(s)); });
-after(async () => { for (const c of [i, y, a]) c.close(); await s.stop(); });
+let s, i, y, a, k;
+before(async () => { s = await start(8101); ({ i, y, a, k } = await team(s)); });
+after(async () => { for (const c of [i, y, a, k]) c.close(); await s.stop(); });
 
 test('الدخول: الأسماء الثلاثة كما هي، والخطأ موحّد', async () => {
   for (const n of ['احمد', 'مصطفى', 'سالم', ' سالم ']) assert.equal((await new Client(s, '1.1.1.1').login(n)).s, 200, n);
@@ -57,6 +57,17 @@ test('سالم لا يصل إلى الخطط والمشاريع ولا ينشئ 
   const p = { id: id(), assoc: 'youth', name: 'م' }; await i.post('projects', p);
   for (const r of [await a.get('works?assoc=youth&month=2027-01'), await a.get('projects?assoc=youth'), await a.get('projects/' + p.id), await a.patch('projects/' + p.id, { name: 'x', version: 1 }), await a.post('projects', { ...p, id: id() }), await a.post('designs', { id: id(), assoc: 'youth', title: 'ط', content: 'ن', files: [] })]) assert.equal(r.s, 403);
 });
+test('خالد: قسم التصاميم كاملًا، ولا خطط ولا مشاريع ولا مهام خاصة، في الخادم والقاعدة', async () => {
+  const w = { id: id(), assoc: 'huda', title: 'عمل سري', date: '2027-04-01' }, p = { id: id(), assoc: 'huda', name: 'مشروع سري' }, t = { id: id(), assoc: 'huda', title: 'مهمة سرية', details: '', date: '2020-02-02' }; await i.post('works', w); await i.post('projects', p); await i.post('tasks', t); await k.listen();
+  for (const r of [await k.get('works?assoc=huda&month=2027-04'), await k.get('works/' + w.id), await k.post('works', { ...w, id: id() }), await k.patch('works/' + w.id, { done: true, version: 1 }), await k.del(`works/${w.id}?version=1`), await k.get('projects?assoc=huda'), await k.get('projects/' + p.id), await k.post('projects', { ...p, id: id() }), await k.patch('projects/' + p.id, { name: 'x', version: 1 }), await k.del(`projects/${p.id}?version=1&works=0`), await k.get('tasks?month=2020-02'), await k.get('tasks/' + t.id), await k.post('tasks', { ...t, id: id() }), await k.patch('tasks/' + t.id, { done: true, version: 1 }), await k.del(`tasks/${t.id}?version=1`)]) { assert.ok([403, 404].includes(r.s), String(r.s)); assert.ok(!/سري/.test(JSON.stringify(r.b))); }
+  assert.ok(!/سري/.test(JSON.stringify((await k.get('bell')).b))); await i.patch('works/' + w.id, { title: 'عمل سري ٢', version: 1 }); await i.patch('tasks/' + t.id, { title: 'مهمة سرية ٢', version: 1 }); await sleep(300); assert.ok(!k.saw('works:huda') && !k.saw('tasks') && !k.saw('projects:huda'));
+  await s.db.query('BEGIN'); await s.db.query('SET LOCAL ROLE maktab_app'); await s.db.query("SELECT set_config('app.uid','4',true)"); for (const x of ['works', 'projects', 'private_tasks']) assert.equal((await s.db.query('SELECT 1 FROM ' + x)).rowCount, 0); await s.db.query('ROLLBACK');
+  const old = { id: id(), assoc: 'youth', title: 'طلب المدير', content: 'ن', files: [] }; await i.post('designs', old); assert.equal((await k.get('designs/' + old.id)).s, 200);
+  const D = 'designs/' + id(), f = await k.upload('م.pdf', Buffer.from('%PDF-1.4 x')); assert.equal((await k.post('designs', { id: D.slice(8), assoc: 'shifa', title: 'طلبي', content: '', files: [f.id] })).b.requester, 'خالد'); assert.ok((await a.get('bell')).b.list.some((n) => n.kind === 'design_new' && n.title === 'طلبي')); assert.equal((await k.post(D + '/receive')).s, 403);
+  assert.equal((await k.patch(D, { due: '2027-05-05', version: 1 })).s, 200); await a.post(D + '/receive'); const g = await a.upload('ن.pdf', Buffer.from('%PDF-1.4 y')); assert.equal((await k.post(D + '/deliver', { id: id(), files: [f.id] })).s, 403); await a.post(D + '/deliver', { id: id(), files: [g.id] });
+  assert.ok((await k.get('bell')).b.list.some((n) => n.kind === 'design_delivered')); assert.equal((await k.file(g.id)).s, 200); assert.equal((await k.post(D + '/revise', { id: id(), note: 'عدّل' })).b.status, 'revision'); assert.equal((await k.del(`${D}?version=${(await k.get(D)).b.version}`)).s, 200); assert.equal((await i.get(D)).s, 404);
+  const all = (await a.get('designs')).b; assert.ok(all.length && all.every((d) => d.assoc)); assert.equal((await k.get('designs')).b.length, all.length);
+});
 test('تسجيل الخروج يقطع التحديثات وينهي الجلسة وحدها', async () => {
   const c = new Client(s, '3.3.3.3'), d = new Client(s, '3.3.3.4'); await c.login('مصطفى'); await d.login('مصطفى'); await c.listen(); await d.listen();
   await c.post('logout'); await until(() => c.events.some((e) => e.out)); assert.ok(!d.events.length);
@@ -72,5 +83,5 @@ test('تغيير كلمة المرور مستقل، يلغي الجلسات ال
   assert.equal((await i.get('me')).s, 200, 'الجلسة تبقى بعد إعادة النشر');
   assert.equal((await new Client(s, '5.5.5.1').login('احمد')).s, 401); assert.equal((await new Client(s, '5.5.5.1').login('احمد', 'new-secret-1')).s, 200);
   assert.equal((await new Client(s, '5.5.5.2').login('مصطفى')).s, 200); assert.equal((await new Client(s, '5.5.5.2').login('سالم')).s, 200);
-  const h = (await s.db.query('SELECT password_hash FROM users')).rows.map((r) => r.password_hash); assert.equal(new Set(h).size, 3); assert.ok(h.every((x) => x.startsWith('scrypt$'))); assert.ok(!s.log().includes(PW));
+  const h = (await s.db.query('SELECT password_hash FROM users')).rows.map((r) => r.password_hash); assert.equal(new Set(h).size, 4); assert.ok(h.every((x) => x.startsWith('scrypt$'))); assert.ok(!s.log().includes(PW));
 });

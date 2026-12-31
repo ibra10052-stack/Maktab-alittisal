@@ -15,7 +15,7 @@ export const id = randomUUID;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(fn, ms = 6000) { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('timeout ' + fn); await sleep(60); } }
 
-export const TEAM = [['احمد', 'أحمد', 'director'], ['مصطفى', 'مصطفى', 'assistant'], ['سالم', 'سالم', 'designer']];
+export const TEAM = [['احمد', 'أحمد', 'director'], ['مصطفى', 'مصطفى', 'assistant'], ['سالم', 'سالم', 'designer'], ['خالد', 'خالد', 'requester']];
 const ROOT = path.join(import.meta.dirname, '..'), DENO = path.join(ROOT, 'node_modules/.bin/deno'); process.chdir(ROOT);
 export const BASE = '/maktab/';
 
@@ -70,7 +70,7 @@ export class Client {
   saw(topic) { return this.events.some((e) => e.topics?.includes(topic)); }
 }
 export async function team(s) {
-  const [i, y, a] = [new Client(s, '10.0.0.1'), new Client(s, '10.0.0.2'), new Client(s, '10.0.0.3')];
-  await Promise.all([i.login('احمد'), y.login('مصطفى'), a.login('سالم')]);
-  return { i, y, a };
+  const [i, y, a, k] = [1, 2, 3, 4].map((n) => new Client(s, '10.0.0.' + n));
+  await Promise.all([i.login('احمد'), y.login('مصطفى'), a.login('سالم'), k.login('خالد')]);
+  return { i, y, a, k };
 }
