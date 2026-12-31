@@ -123,10 +123,18 @@ export function connect(to = live) {
 let day = today();
 setInterval(() => { if (me && today() !== day) { day = today(); invalidate(['*']); } }, 5000);
 let hiddenAt = 0;
+/** الموقع المثبّت على الشاشة الرئيسية لا زر تحديث فيه، فيلتقط النسخة الجديدة عند العودة إليه، ولا يقطع نافذة مفتوحة أو رفعًا. */
+async function fresh() {
+  const file = (h) => h.match(/assets\/app-[\w-]+\.js/)?.[0];
+  try {
+    const next = file(await (await fetch(at('/'), { cache: 'no-store' })).text());
+    if (next && next !== file(document.querySelector('script[src]').src) && !document.querySelector('dialog[open], .files li')) location.reload();
+  } catch { /* يُعاد في العودة التالية */ }
+}
 document.addEventListener('visibilitychange', () => {
   if (!me) return;
   if (document.hidden) hiddenAt = Date.now();
-  else if (Date.now() - hiddenAt > 20000) connect();
+  else if (Date.now() - hiddenAt > 20000) { connect(); fresh(); }
 });
 addEventListener('online', () => { if (me) connect(); });
 addEventListener('offline', () => { if (me) setOnline(false); });

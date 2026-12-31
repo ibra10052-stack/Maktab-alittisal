@@ -6,14 +6,16 @@ const P = {
   pen: 'M12 3 7.5 9.5 10 18h4l2.5-8.5L12 3Zm0 0v8M8 21h8', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z', plus: 'M12 5v14M5 12h14',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 21h4', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z', down: 'm6 9 6 6 6-6', up: 'm6 15 6-6 6 6',
   next: 'm15 5-7 7 7 7', prev: 'm9 5 7 7-7 7', x: 'M6 6l12 12M18 6 6 18', check: 'm5 12 5 5 9-10', edit: 'M4 20h4L19 9l-4-4L4 16v4Z', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
-  file: 'M6 3h8l4 4v14H6zM14 3v4h4', get: 'M12 4v11m-5-4 5 5 5-5M5 20h14', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0', again: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4', get: 'M12 4v11m-5-4 5 5 5-5M5 20h14', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0', later: 'M12 7v5l3.5 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', again: 'M4 12a8 8 0 1 0 3-6.2M4 4v5h5',
 };
 export const Icon = ({ n, s = 20 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={P[n]} /></svg>;
 
 const fieldsOf = (d) => [...d.querySelectorAll('.field .input')].filter((e) => !e.disabled && e.offsetParent);
 const typed = (e) => e?.matches?.('input.input, textarea.input');
 export function Modal({ title, sub, onClose, children, wide }) {
-  const ref = useRef(), [count, setCount] = useState(0);
+  const ref = useRef(), [count, setCount] = useState(0), [ask, setAsk] = useState(false);
+  // إغلاق عابر لا يُضيع نصًا كُتب في نموذج
+  const shut = () => { const d = ref.current; if (count > 1 && fieldsOf(d).some((e) => typed(e) && e.type !== 'password' && e.value !== (d.was.get(e) ?? ''))) setAsk(true); else onClose(); };
   const step = (n) => {
     const l = fieldsOf(ref.current), i = l.findIndex((e) => e === document.activeElement || e === ref.current.last), t = l[i + n];
     if (!t) return false;
@@ -24,7 +26,7 @@ export function Modal({ title, sub, onClose, children, wide }) {
     const d = ref.current, back = document.activeElement, vv = window.visualViewport;
     d.showModal();
     document.documentElement.classList.add('locked');
-    setCount(fieldsOf(d).length);
+    setCount(fieldsOf(d).length); d.was = new Map(fieldsOf(d).map((e) => [e, e.value]));
     // تركيز صريح داخل لمسة المستخدم لتظهر لوحة المفاتيح مع النافذة
     const first = document.activeElement; if (typed(first)) { d.last = first; first.focus({ preventScroll: true }); }
     // الخانة الحالية كاملة بين رأس النافذة وأزرارها
@@ -58,26 +60,27 @@ export function Modal({ title, sub, onClose, children, wide }) {
   const enter = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('input.input') && step(1)) e.preventDefault(); };
   const hold = (e) => e.preventDefault(); // يبقي لوحة المفاتيح مفتوحة أثناء الانتقال
   return (
-    <dialog ref={ref} class={`modal${wide ? ' wide' : ''}${count > 1 ? ' sheet' : ''}`} aria-label={title} onKeyDown={enter} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={ref} class={`modal${wide ? ' wide' : ''}${count > 1 ? ' sheet' : ''}`} aria-label={title} onKeyDown={enter} onCancel={(e) => { e.preventDefault(); if (e.target === ref.current) shut(); }}>
       <header class="modal-head">
         <div><h2 dir="auto">{title}</h2>{sub}</div>
         <span class="hops">{count > 1 && <><button type="button" class="icon-btn" aria-label="الخانة السابقة" onPointerDown={hold} onMouseDown={hold} onClick={() => step(-1)}><Icon n="up" s={24} /></button>
           <button type="button" class="icon-btn" aria-label="الخانة التالية" onPointerDown={hold} onMouseDown={hold} onClick={() => step(1)}><Icon n="down" s={24} /></button></>}
-          <button type="button" class="icon-btn" aria-label="إغلاق" onClick={onClose}><Icon n="x" /></button></span>
+          <button type="button" class="icon-btn" aria-label="إغلاق" onClick={shut}><Icon n="x" /></button></span>
       </header>
       {children}
+      {ask && <Confirm title="إغلاق دون حفظ؟" yes="إغلاق" no="متابعة الكتابة" onYes={async () => onClose()} onClose={() => setAsk(false)} />}
     </dialog>
   );
 }
 export const DayLabel = ({ iso, name = true }) => <p class="daylabel">{name && <strong>{dayName(iso)}</strong>}<span>{longG(iso)}</span><span class="h">{longH(iso)}</span></p>;
 
-export function Confirm({ title, text, yes = 'حذف', onYes, onClose }) {
+export function Confirm({ title, text, yes = 'حذف', no = 'إلغاء', onYes, onClose }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   const go = async () => { if (busy) return; setBusy(true); setErr(''); try { await onYes(); } catch (e) { setErr(message(e)); setBusy(false); } };
   return (
     <Modal title={title} onClose={onClose}>
       <div class="modal-body">{text && <p>{text}</p>}<ErrorLine>{err}</ErrorLine></div>
-      <footer class="modal-foot"><button type="button" class="btn danger" disabled={busy} onClick={go}>{yes}</button><button type="button" class="btn ghost" onClick={onClose}>إلغاء</button></footer>
+      <footer class="modal-foot"><button type="button" class="btn danger" disabled={busy} onClick={go}>{yes}</button><button type="button" class="btn ghost" onClick={onClose}>{no}</button></footer>
     </Modal>
   );
 }
@@ -141,12 +144,12 @@ export const StatusBtn = ({ done, onToggle, big }) => (
 );
 export const AssocPick = ({ value, onChange }) => (
   <fieldset class="field pick"><legend class="label">الجمعية</legend>
-    {ASSOCS.map((a) => <label key={a.id} class={`a-${a.id}${value === a.id ? ' on' : ''}`}><input type="radio" name="assoc" required checked={value === a.id} onChange={() => onChange(a.id)} /><i />{a.name}</label>)}
+    {ASSOCS.map((a) => <label key={a.id} class={`a-${a.id}${value === a.id ? ' on' : ''}`}><input type="radio" name="assoc" required aria-label={a.name} checked={value === a.id} onChange={() => onChange(a.id)} /><i />{a.short}</label>)}
   </fieldset>
 );
 
 /** تقويم الشهر الكبير: يعرض عناصر جاهزة ولا يعرف نوعها. */
-export function MonthGrid({ ym, items, narrow, selected, renderItem, onDay, onMore, dot }) {
+export function MonthGrid({ ym, items, narrow, selected, renderItem, onDay, onMore, dot, tile, onTile }) {
   const now = today(), by = {};
   for (const it of items || []) (by[it.date] ||= []).push(it);
   const MAX = 2;
@@ -157,6 +160,20 @@ export function MonthGrid({ ym, items, narrow, selected, renderItem, onDay, onMo
         if (!iso) return <div class="cell off" key={i} />;
         const l = by[iso] || [], late = l.some((x) => isLate(x.date, x.done));
         const label = `${dayText(iso)}${l.length ? `، ${ar(l.length)} ${l.length > 2 && l.length < 11 ? 'أعمال' : 'عمل'}` : ''}`;
+        // قطعة لكل عنصر بلون جمعيته، والأخيرة تملأ ما بقي من صفها
+        if (tile) {
+          const n = l.length, cols = n < 2 ? 1 : n < 5 ? 2 : n < 10 ? 3 : 4, direct = n > 0 && n <= (narrow ? 1 : 4);
+          return (
+            <div class={`cell tiled${iso === now ? ' now' : ''}${iso === selected ? ' sel' : ''}`} key={iso} data-day={iso}>
+              {!direct && <button type="button" class="cell-bg" aria-label={`${dayText(iso)}${n ? `، ${ar(n)} ${n < 11 ? 'مهام' : 'مهمة'}` : ''}`} aria-current={iso === now ? 'date' : undefined} onClick={() => (n ? onMore(iso) : onDay(iso))} />}
+              {n > 0 && <div class={direct ? 'tiles' : 'tiles still'} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>{l.map((x, k) => {
+                const t = tile(x), p = { key: x.id, class: `tile ${t.cls}${x.done ? ' is-done' : isLate(x.date, x.done) ? ' is-late' : ''}`, style: k === n - 1 ? { gridColumn: `span ${cols - (k % cols)}` } : undefined }, mark = x.done && <Icon n="check" s={18} />;
+                return direct ? <button type="button" {...p} aria-label={`${t.label}، ${dayText(iso)}`} onClick={() => onTile(x)}>{mark}</button> : <span {...p}>{mark}</span>;
+              })}</div>}
+              <Dual iso={iso} tag={!narrow} />
+            </div>
+          );
+        }
         const shown = l.length > MAX ? l.slice(0, MAX) : l;
         return (
           <div class={`cell${iso === now ? ' now' : ''}${iso === selected ? ' sel' : ''}`} key={iso} data-day={iso}>
