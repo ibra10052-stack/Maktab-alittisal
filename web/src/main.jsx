@@ -26,7 +26,7 @@ const KIND = {
   work_added: () => 'عمل جديد', work_done: (n) => `أنجزه ${n.actor}`, design_new: () => 'طلب تصميم جديد', design_received: () => 'قيد التنفيذ', design_delivered: () => 'تم التسليم',
   design_revision: () => 'مطلوب تعديل', design_due: () => 'تغيّر موعد التسليم',
 };
-const kindText = (n) => (KIND[n.kind] ? KIND[n.kind](n) : n.date === today() ? 'موعده اليوم' : n.date === addDays(today(), 1) ? 'موعده غدًا' : 'تذكير');
+const kindText = (n) => (KIND[n.kind] ? KIND[n.kind](n) : n.date === today() ? 'موعده اليوم' : n.date === addDays(today(), 1) ? 'باقٍ له يوم' : 'تذكير');
 function Pop({ onClose, label, children }) {
   const ref = useRef();
   useEffect(() => {
@@ -96,7 +96,7 @@ function Top({ me, assoc, home, toast }) {
       {!home && <div class="brand"><strong>مكتب الاتصال</strong>{assoc && <span>{assoc.name}</span>}</div>}
       {!online && <span class="offline" role="status">لا يوجد اتصال</span>}
       <nav>{!home && <a class="navbtn" href={at('/')} onClick={click('/')}><Icon n="home" s={22} /><span>الرئيسية</span></a>}
-        {me.role === 'director' && <button type="button" class="navbtn frame" onClick={toCal}><Icon n="cal" s={22} /><span>تقويمي</span></button>}
+        {isManager(me) && <button type="button" class="navbtn frame" onClick={toCal}><Icon n="cal" s={22} /><span>تقويمي</span></button>}
         <Bell /><Account me={me} toast={toast} /></nav>
     </header>
   );
@@ -105,7 +105,7 @@ const isManager = (me) => me.role === 'director' || me.role === 'assistant';
 const Home = ({ me, toast }) => (
   <><div class="homehead"><h1 class="big">مكتب الاتصال</h1><AskPush me={me} toast={toast} /></div>
     {me.role === 'designer' ? <Designs me={me} toast={toast} /> : <div class="cards">{ASSOCS.map((a) => { const h = isManager(me) ? `/a/${a.id}` : `/a/${a.id}/designs`; return <a key={a.id} class={`card a-${a.id}`} href={at(h)} aria-label={a.name} onClick={click(h)}><img src={at(`/img/${a.id}-w.png`)} alt="" /></a>; })}</div>}
-    {me.role === 'director' && <div class="mine"><Month toast={toast} /></div>}</>
+    {isManager(me) && <div class="mine"><Month toast={toast} /></div>}</>
 );
 
 const lastPlan = {};

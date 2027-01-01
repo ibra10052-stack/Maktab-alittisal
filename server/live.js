@@ -12,7 +12,7 @@ export const kick = (c, ids) => c.sys(SEND + 'id = ANY($3)', ['{"out":true}', ne
 
 const PUSH = {
   work_added: 'عمل جديد', work_done: 'تم الإنجاز', design_new: 'طلب تصميم جديد', design_received: 'قيد التنفيذ',
-  design_delivered: 'تم التسليم', design_revision: 'مطلوب تعديل', design_due: 'تغيّر موعد التسليم', remind_eve: 'موعده غدًا', remind_day: 'موعده اليوم',
+  design_delivered: 'تم التسليم', design_revision: 'مطلوب تعديل', design_due: 'تغيّر موعد التسليم', remind_eve: 'باقٍ له يوم', remind_day: 'موعده اليوم',
 };
 const TABLE = { work: 'works', task: 'private_tasks', design: 'designs' };
 
@@ -34,7 +34,7 @@ async function push(users, kind, type, id) {
   }));
   if (!item) return;
   // المهمة الخاصة: لا عنوان ولا جمعية على شاشة القفل
-  const body = type === 'task' ? { title: 'مكتب الاتصال', body: 'لديك تذكير' } : { title: `${PUSH[kind]}: ${item.title}`, body: item.name };
+  const body = type === 'task' ? { title: 'مكتب الاتصال', body: kind === 'remind_eve' ? 'مهمتك باقٍ لها يوم' : 'مهمتك موعدها اليوم' } : { title: `${PUSH[kind]}: ${item.title}`, body: item.name };
   const payload = JSON.stringify({ ...body, url: `/go/${type}/${id}`, tag: `${kind}-${id}` });
   const conf = await settings(), keys = { publicKey: conf.vapid_public, privateKey: conf.vapid_private, contact: conf.push_contact || conf.site_origin };
   await Promise.all(subs.map(async (s) => {

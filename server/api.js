@@ -10,7 +10,8 @@ const DIRECTOR = 1, ASSISTANT = 2, DESIGNER = 3, REQUESTER = 4, MANAGERS = [DIRE
 const ts = () => new Date(now());
 const manager = (s) => { if (!['director', 'assistant'].includes(s.user.role)) throw new HttpError(403); };
 const asker = (s) => { if (!['director', 'assistant', 'requester'].includes(s.user.role)) throw new HttpError(403); };
-const director = (s) => { if (s.user.role !== 'director') throw new HttpError(404); };
+// التقويم الخاص: لكل من المدير والمساعد مهامه وحدها، والقاعدة تعزل بينهما
+const keeper = (s) => { if (!['director', 'assistant'].includes(s.user.role)) throw new HttpError(404); };
 const designer = (s) => { if (s.user.role !== 'designer') throw new HttpError(403); };
 
 /* ---------- الجلسة ---------- */
@@ -163,11 +164,11 @@ const deleteProject = (s, id, q) => tx(s.user, async (c) => {
 /* ---------- المهام الخاصة ---------- */
 const TASK = 'id, assoc, title, details, date, done, version';
 const getTask = (c, id) => one(c.q(`SELECT ${TASK} FROM private_tasks WHERE id = $1`, [uuid(id)]));
-const touchTask = (c) => emit(c, [DIRECTOR], ['tasks', 'bell']);
+const touchTask = (c) => emit(c, [c.user.id], ['tasks', 'bell']);
 const createTask = (s, b) => tx(s.user, async (c) => {
   const id = uuid(b.id), d = date(b.date);
-  const r = await c.q(`INSERT INTO private_tasks (id, owner_id, assoc, title, details, date, created_at, updated_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$7) ON CONFLICT (id) DO NOTHING RETURNING id`, [id, s.user.id, assoc(b.assoc), line(b.title, 300), text(b.details, 20000, false), d, ts()]);
+  const r = await c.q(`INSERT INTO private_tasks (id, owner_id, owner_role, assoc, title, details, date, created_at, updated_at)
+    VALUES ($1,$2,$8,$3,$4,$5,$6,$7,$7) ON CONFLICT (id) DO NOTHING RETURNING id`, [id, s.user.id, assoc(b.assoc), line(b.title, 300), text(b.details, 20000, false), d, ts(), s.user.role]);
   if (r.length) { await schedule(c, 'task', id, d, [s.user.id]); await touchTask(c); }
   return getTask(c, id);
 });
@@ -352,11 +353,11 @@ export async function api(req, s, parts, q, conf) {
     case 'PATCH projects/:id': manager(s); return patchProject(s, id, b);
     case 'DELETE projects/:id': manager(s); return deleteProject(s, id, q);
 
-    case 'GET tasks': { director(s); const [f, t] = range(q); return tx(s.user, (c) => c.q(`SELECT ${TASK} FROM private_tasks WHERE date BETWEEN $1 AND $2 ORDER BY date, created_at, id`, [f, t])); }
-    case 'POST tasks': director(s); return createTask(s, b);
-    case 'GET tasks/:id': director(s); return tx(s.user, (c) => getTask(c, id));
-    case 'PATCH tasks/:id': director(s); return patchTask(s, id, b);
-    case 'DELETE tasks/:id': director(s); return deleteTask(s, id, q);
+    case 'GET tasks': { keeper(s); const [f, t] = range(q); return tx(s.user, (c) => c.q(`SELECT ${TASK} FROM private_tasks WHERE date BETWEEN $1 AND $2 ORDER BY date, created_at, id`, [f, t])); }
+    case 'POST tasks': keeper(s); return createTask(s, b);
+    case 'GET tasks/:id': keeper(s); return tx(s.user, (c) => getTask(c, id));
+    case 'PATCH tasks/:id': keeper(s); return patchTask(s, id, b);
+    case 'DELETE tasks/:id': keeper(s); return deleteTask(s, id, q);
 
     case 'GET designs': return tx(s.user, (c) => c.q(`SELECT ${DESIGN} FROM designs d JOIN users u ON u.id = d.requester_id WHERE ($1::text IS NULL OR d.assoc = $1)
       ORDER BY d.status = 'delivered', CASE WHEN d.status <> 'delivered' THEN d.due END NULLS LAST, CASE WHEN d.status = 'delivered' THEN d.updated_at END DESC, d.created_at`, [q.has('assoc') ? assoc(q.get('assoc')) : null]));

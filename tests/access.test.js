@@ -22,18 +22,23 @@ test('لا أثر لدور يرسله المتصفح، ولا طلب من أصل
   const own = await i.raw('OPTIONS', 'me', { headers: { origin: new URL(s.base).origin } }); assert.equal(own.status, 204); assert.equal(own.headers.get('access-control-allow-origin'), new URL(s.base).origin); assert.match(own.headers.get('access-control-allow-headers'), /x-session/);
   assert.equal((await i.get('me')).s, 200, 'الجلسة باقية');
 });
-test('المهام الخاصة: ممنوعة عن مصطفى وسالم قراءةً وكتابةً وتحديثًا فوريًا وفي الجرس', async () => {
+test('المهام الخاصة: مهمة المدير ممنوعة عن مصطفى وسالم قراءةً وكتابةً وتحديثًا فوريًا وفي الجرس', async () => {
   await y.listen(); await a.listen(); await i.listen();
   const t = { id: id(), assoc: 'huda', title: 'سرّي جدًا', details: 'تفاصيل', date: '2020-01-05' };
   assert.equal((await i.post('tasks', t)).s, 200);
   await until(() => i.saw('tasks'));
   for (const c of [y, a]) {
-    for (const r of [await c.get('tasks?year=2020'), await c.get('tasks?month=2020-01'), await c.get('tasks/' + t.id), await c.patch('tasks/' + t.id, { title: 'x', version: 1 }), await c.del(`tasks/${t.id}?version=1`), await c.post('tasks', { ...t, id: id() }), await c.post('tasks', t), await c.get('works/' + t.id), await c.get('designs/' + t.id), await c.get('projects/' + t.id)]) { assert.ok([403, 404].includes(r.s), String(r.s)); assert.ok(!JSON.stringify(r.b).includes('سرّي')); }
+    for (const r of [await c.get('tasks?year=2020'), await c.get('tasks?month=2020-01'), await c.get('tasks/' + t.id), await c.patch('tasks/' + t.id, { title: 'x', version: 1 }), await c.del(`tasks/${t.id}?version=1`), ...(c === a ? [await c.post('tasks', { ...t, id: id() })] : []), await c.post('tasks', t), await c.get('works/' + t.id), await c.get('designs/' + t.id), await c.get('projects/' + t.id)]) { assert.ok([403, 404].includes(r.s) || (c === y && r.s === 200 && Array.isArray(r.b) && !r.b.length), String(r.s)); assert.ok(!JSON.stringify(r.b).includes('سرّي')); }
     const b = await c.get('bell'); assert.ok(!JSON.stringify(b.b).includes('سرّي')); assert.equal(b.b.late.filter((x) => x.type === 'task').length, 0);
   }
   await sleep(300); assert.ok(!y.saw('tasks') && !a.saw('tasks')); assert.ok(!JSON.stringify([y.events, a.events]).includes(t.id));
   assert.equal((await i.get('bell')).b.late.filter((x) => x.id === t.id).length, 1);
   assert.equal((await i.get('works?assoc=huda&month=2020-01')).b.length, 0, 'لا تُنسخ إلى الخطة');
+});
+test('تقويم مصطفى له وحده: لا يراه المدير ولا غيره، ولا يصل إليهم بث ولا جرس', async () => {
+  i.events.length = 0; const t = { id: id(), assoc: 'youth', title: 'خاص بمصطفى', details: 'س', date: '2020-03-05' }; assert.equal((await y.post('tasks', t)).s, 200); await until(() => y.saw('tasks')); assert.deepEqual((await y.get('tasks?month=2020-03')).b.map((x) => x.id), [t.id]);
+  for (const c of [i, a, k]) { for (const r of [await c.get('tasks?month=2020-03'), await c.get('tasks/' + t.id), await c.patch('tasks/' + t.id, { done: true, version: 1 }), await c.del(`tasks/${t.id}?version=1`), await c.post('tasks', t), await c.get('bell')]) assert.ok(!/مصطفى"|خاص بمصطفى/.test(JSON.stringify(r.b)) && !JSON.stringify(r.b).includes(t.id)); } await sleep(300); assert.ok(!i.saw('tasks'));
+  assert.equal((await y.get('bell')).b.late.filter((x) => x.id === t.id).length, 1); const m = await y.patch('tasks/' + t.id, { done: true, version: 1 }); assert.equal(m.b.done, true); assert.equal((await y.del(`tasks/${t.id}?version=${m.b.version}`)).s, 200);
 });
 test('العزل مفروض داخل القاعدة نفسها', async () => {
   await s.db.query('BEGIN'); await s.db.query('SET LOCAL ROLE maktab_app');
@@ -46,7 +51,7 @@ test('العزل مفروض داخل القاعدة نفسها', async () => {
 test('البث: أسماء ما تغيّر فقط، وقناة عشوائية لكل جلسة لا تتشاركها الحسابات', async () => {
   const ch = await Promise.all([i, y, a].map(async (c) => (await c.get('me')).b.live.channel)); assert.equal(new Set(ch).size, 3); assert.ok(ch.every((x) => /^maktab:[\w-]{43}$/.test(x)));
   assert.ok(s.sb.log.sent.length); for (const m of s.sb.log.sent) assert.ok(Object.keys(m.payload).every((k) => k === 'topics' || k === 'out') && (m.payload.topics || []).every((t) => /^(works|projects|designs):(youth|huda|shifa)$|^tasks$|^bell$/.test(t)));
-  const his = (await s.db.query("SELECT 'maktab:' || channel AS c FROM sessions WHERE user_id = 1")).rows.map((r) => r.c), priv = s.sb.log.sent.filter((m) => m.payload.topics?.includes('tasks')); assert.ok(priv.length && his.includes(ch[0])); assert.ok(priv.every((m) => his.includes(m.topic)));
+  const his = (await s.db.query("SELECT 'maktab:' || channel AS c FROM sessions WHERE user_id IN (1, 2)")).rows.map((r) => r.c), priv = s.sb.log.sent.filter((m) => m.payload.topics?.includes('tasks')); assert.ok(priv.length && his.includes(ch[0])); assert.ok(priv.every((m) => his.includes(m.topic)));
 });
 test('أدوار Supabase العامة لا ترى المخطط، ونداء التذكيرات بسرّه وحده', async () => {
   for (const q of ['SELECT * FROM maktab.users', 'SELECT * FROM maktab.private_tasks', 'SELECT maktab.wake()']) { await s.db.query('BEGIN'); await s.db.query('SET LOCAL ROLE anon'); await assert.rejects(s.db.query(q), /permission denied/); await s.db.query('ROLLBACK'); }

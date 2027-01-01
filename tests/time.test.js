@@ -33,13 +33,14 @@ test('التذكيرات والدفع: المواعيد والمستلمون و�
   await i.post('tasks', { id: t, assoc: 'shifa', title: 'موعد خاص', details: 'سر', date: '2027-01-12' });
   await y.post('works', { id: w, assoc: 'youth', title: 'منشور', date: '2027-01-12' });
   await y.post('designs', { id: d, assoc: 'youth', title: 'تصميم', content: 'ن', due: '2027-01-12', files: [] });
+  const own = id(); await y.post('tasks', { id: own, assoc: 'huda', title: 'موعد مصطفى', details: '', date: '2027-01-12' });
   await at('2027-01-11T08:59:00+03:00'); assert.deepEqual(await rem(i, t), []);
   await at('2027-01-11T09:00:05+03:00');
   assert.deepEqual([await rem(i, t), await rem(i, w), await rem(y, w), await rem(a, d), await rem(y, d)], Array(5).fill(['remind_eve']));
   assert.deepEqual([await rem(y, t), await rem(a, t), await rem(a, w), await rem(i, d)], [[], [], [], []]);
   await y.post('works', { id: past, assoc: 'youth', title: 'متأخر الإضافة', date: '2027-01-11' }); await sleep(900); assert.deepEqual(await rem(y, past), [], 'لا تذكير بأثر رجعي');
   await until(() => got.some((g) => g.to === '/i' && g.url.includes(t)));
-  const mine = got.filter((g) => g.url.includes(t) && g.to !== '/gone'); assert.equal(mine.length, 1, JSON.stringify(got)); assert.equal(mine[0].to, '/i'); assert.ok(!/خاص|سر|شفاء/.test(mine[0].title + mine[0].body));
+  const mine = got.filter((g) => g.url.includes(t) && g.to !== '/gone'); assert.equal(mine.length, 1, JSON.stringify(got)); assert.equal(mine[0].to, '/i'); assert.ok(!/خاص|سر|شفا/.test(mine[0].title + mine[0].body)); assert.equal(mine[0].body, 'مهمتك باقٍ لها يوم'); await until(() => got.some((g) => g.to === '/y' && g.url.includes(own))); assert.ok(!got.some((g) => g.to !== '/y' && g.url.includes(own)), 'تنبيه مصطفى لجهازه وحده');
   await s.restart(); await sleep(900); assert.deepEqual(await rem(i, t), ['remind_eve'], 'لا تكرار بعد إعادة التشغيل');
   await y.patch('works/' + w, { done: true, version: 1 }); await at('2027-01-12T09:00:05+03:00');
   assert.deepEqual((await rem(i, t)).sort(), ['remind_day', 'remind_eve']); assert.deepEqual(await rem(i, w), []); assert.deepEqual((await rem(a, d)).sort(), ['remind_day', 'remind_eve']);
